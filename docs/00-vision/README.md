@@ -1,63 +1,94 @@
 ---
 estado: borrador
-version: 0.1
+version: 1.0
 actualizado: 2026-10-30
-responsable:
+responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
-# Visión y alcance
+# 00 — Visión del Producto y Alcance del Sistema RVAT
 
-## 1. Problema
+## 1. Declaración de Visión y Propósito
 
-Tras un accidente de tráfico, los agentes recogen datos dispersos (mediciones, fotografías, posiciones finales, declaraciones). Reconstruir mentalmente la secuencia a partir de ellos es difícil y costoso de explicar a terceros. **[Validar con la Policía Local de Puerto Real cómo se hace hoy.]**
+El proyecto **RVAT (Reconstrucción Visual de Accidentes de Tráfico)** tiene como objetivo dotar al Cuerpo de la **Policía Local de Puerto Real (Cádiz)** de una solución tecnológica profesional para registrar, procesar, visualizar y reconstruir espacial y temporalmente siniestros viales a partir de los datos físicos, métricos y testimoniales recabados en el lugar del suceso.
 
-## 2. Propuesta
+El sistema transforma mediciones dispersas de campo (cotas métricas respecto a puntos singulares, posiciones finales de vehículos, huellas de frenada y derrape, puntos probables de contacto y testimonios) en una **escena bidimensional a escala**, dotada de **línea temporal interactiva**, capaz de animar trayectorias y comparar **hipótesis técnicas alternativas** sobre la mecánica del accidente.
 
-Una aplicación web que centraliza los datos del siniestro y permite representarlos en una escena 2D a escala, con línea temporal y animación, para comparar hipótesis sobre cómo ocurrió.
+---
 
-## 3. Usuarios
+## 2. Objetivos de Negocio e Institucionales
 
-| Rol | Descripción | Necesidad principal |
+1. **Rigor y Homogeneidad Técnica:** Estandarizar la toma y representación de croquis y evidencias métricas en los informes policiales de tráfico.
+2. **Claridad Expositiva en Atestados:** Facilitar que el Instructor policial traslade a la Autoridad Judicial, Ministerio Fiscal o partes intervinientes una reconstrucción comprensible, reproducible y fundamentada.
+3. **Optimización del Tiempo Policial:** Reducir el tiempo requerido para plasmar croquis cenitales precisos y contrastar hipótesis cinemáticas elementales.
+4. **Trazabilidad y Garantía Procesal:** Asegurar que cada cota, hipótesis y cálculo mantenga un registro de autoría, fecha, parámetros empleados y fórmulas físicas aplicadas.
+
+---
+
+## 3. Límites Críticos del Dominio (Lo que la aplicación NO es)
+
+Para garantizar la seguridad jurídica del sistema, se establecen los siguientes principios irrenunciables:
+
+> [!IMPORTANT]
+> 1. **No sustituye al Atestado Oficial:** La aplicación es una herramienta informática de apoyo técnico y documental. No reemplaza las diligencias ni el documento oficial del atestado.
+> 2. **No determina culpabilidad ni responsabilidad legal:** La aplicación jamás emitirá conclusiones jurídicas, atribución de culpa o pronunciamientos sobre infracciones de forma automatizada.
+> 3. **No es un simulador físico de elementos finitos ni multicuerpo:** Utiliza modelos cinemáticos clásicos, transparentes y documentados (e.g., cálculo de velocidad por longitud de huella y coeficiente de adherencia). Toda cifra obtenida tiene carácter estrictamente **orientativo** y así figura en la interfaz y en los informes generados.
+> 4. **Distinción inequívoca de información:** El sistema separa de manera visual y estructurada:
+>    - **Hechos constatados / medidas reales** (huellas, posición final inmovilizada, impactos visibles).
+>    - **Valores calculados orientativos** (velocidad estimada con rango de incertidumbre).
+>    - **Hipótesis técnicas / trayectorias asumidas** propuestas por el instructor.
+
+---
+
+## 4. Stakeholders y Mapa de Actores
+
+| Stakeholder / Actor | Rol en el Ecosistema | Interés Principal en RVAT |
 |---|---|---|
-| Agente | Interviene en el lugar y registra datos | Introducir datos rápido y sin errores |
-| Instructor / Responsable | Analiza y redacta atestado e informes | Reconstruir, comparar hipótesis, exportar informe |
-| Administrador | Gestiona usuarios y configuración | Control de accesos y auditoría |
+| **Agente de Atestados / Tráfico** | Usuario primario de campo | Introducción ágil y estructurada de croquis, cotas fijas, vehículos y evidencias. |
+| **Instructor / Responsable de Equipo** | Usuario analista | Reconstrucción cenital, definición de trayectorias en línea temporal, comparación de hipótesis y emisión del informe técnico. |
+| **Jefatura de Policía Local** | Dirección policial | Control de calidad, estandarización de procedimientos y auditoría interna de diligencias. |
+| **Administrador del Sistema** | Gestión de TI municipal | Control de acceso basado en roles (RBAC), auditoría, seguridad y respaldo de datos. |
+| **Autoridad Judicial y Fiscalía** | Receptor externo de informes | Recepción de croquis e informes claros, legibles, con metodología científica explícita. |
+| **Delegación de Protección de Datos (DPO)** | Garante normativo municipal | Asegurar el cumplimiento de RGPD, LOPDGDD y Directiva (UE) 2016/680. |
 
-## 4. Alcance de la primera versión (propuesta)
+---
 
-Incluido:
-- Alta y gestión de siniestros.
-- Escenario básico: vía recta o intersección sencilla, a escala.
-- Vehículos, huellas de frenada y posiciones finales.
-- Línea temporal con animación de trayectorias.
-- Cálculo orientativo de velocidad a partir de huella de frenada.
-- Exportación de informe PDF.
-- Usuarios, roles y auditoría.
+## 5. Alcance del Producto
 
-Fuera de alcance de la primera versión:
-- Simulación física avanzada o multicuerpo.
-- Vista 3D.
-- Importación automática desde drones o escáneres.
-- Integración con sistemas externos de atestados.
-- Aplicación móvil nativa.
+### 5.1 Incluido en la Versión Inicial (Fase 1)
+- **Gestión del ciclo de vida del siniestro:** Alta, edición, estados (`Borrador`, `En Análisis`, `Cerrado/Consolidado`) y vinculación unívoca al número de diligencias/atestado.
+- **Configuración del escenario vial:** Tipología de vía, geometría básica (tramos rectos, cruces perpendiculares, glorietas básicas), señalización horizontal/vertical, condiciones del firme, meteorología, visibilidad e iluminación.
+- **Intervinientes:** Vehículos (dimensiones a escala, tipología, masa aproximada) y personas (conductores, ocupantes, peatones, ciclistas con datos mínimos protegidos).
+- **Evidencias y mediciones:** Registro de huellas de frenada, restos de proyección, posiciones finales de inmovilización y puntos probables de impacto, referenciados métricamente a puntos singulares fijos de la calzada.
+- **Lienzo cenital 2D a escala:** Representación en planta con rejilla métrica, cotas, capas y posicionamiento angular de elementos.
+- **Línea temporal y trayectorias cinemáticas:** Animación de la evolución temporal del suceso antes, durante y después del impacto para cada vehículo interviniente.
+- **Hipótesis alternativas comparables:** Posibilidad de mantener múltiples hipótesis técnicas (e.g., Hipótesis A vs. Hipótesis B) asociadas a un mismo siniestro sin sobreescritura destructiva.
+- **Cálculos cinemáticos auxiliares:** Estimación de velocidad pre-frenada con indicación obligatoria de fórmula, coeficiente de rozamiento ($\mu$), pendiente de la vía y advertencia legal de estimación orientativa.
+- **Exportación de informe técnico PDF:** Documento formal con carátula institucional, croquis cenital, relación métrica, parámetros de hipótesis y cláusula de limitación pericial.
+- **Auditoría inmutable y seguridad:** Trazabilidad completa de accesos, modificaciones y exportaciones.
 
-## 5. Restricciones
+### 5.2 Fuera de Alcance en Fase 1
+- Modelado dinámico tridimensional (3D) o vistas de cabina con motor de videojuegos.
+- Simulación de deformación estructural elasto-plástica de carrocerías (FEM / crash simulation).
+- Importación automatizada de nubes de puntos LiDAR o fotogrametría aérea por drones.
+- Integración automática bidireccional con el sistema general de gestión policial (BPM) del Ayuntamiento (se evaluará en fases posteriores).
+- Aplicación nativa offline para dispositivos móviles (tablets/smartphones).
 
-- Datos personales en contexto policial: ver [08-seguridad-rgpd](../08-seguridad-rgpd/README.md).
-- Los resultados son orientativos y no tienen valor pericial por sí mismos.
-- Stack fijado en [ADR-0001](../06-adr/0001-stack-tecnologico.md).
+---
 
-## 6. Criterios de éxito (a validar)
+## 6. Criterios de Éxito Medibles
 
-- Un agente puede reconstruir un accidente sencillo en menos de **[X]** minutos tras una sesión de formación.
-- El informe exportado resulta comprensible para alguien que no estuvo en el lugar.
-- **[Definir con el cliente.]**
+1. **Tiempo de elaboración de croquis:** Un instructor formado reduce en al menos un **40%** el tiempo necesario para componer y acotar un croquis de accidente complejo frente a herramientas de dibujo genéricas.
+2. **Claridad del informe:** El 100% de los informes emitidos incluyen de forma automatizada los supuestos, coeficientes físicos utilizados y la leyenda obligatoria de carácter orientativo.
+3. **Consistencia de datos:** Eliminación de inconsistencias geométricas o temporales en trayectorias gracias a la validación de la línea temporal del sistema.
+4. **Cumplimiento de auditoría:** Cada acción sobre un siniestro cerrado o en análisis queda registrada con sello de tiempo (UTC) e identidad del agente.
 
-## 7. Riesgos iniciales
+---
 
-| Riesgo | Mitigación |
-|---|---|
-| Interpretación de los cálculos como dictamen pericial | Avisos visibles y en informe; fórmulas y supuestos expuestos |
-| Fuga de datos personales | Minimización, roles, auditoría, datos de prueba sintéticos |
-| Complejidad del lienzo de reconstrucción | Prototipo de la tecnología antes de implementar el módulo |
-| Requisitos mal entendidos | Validación temprana de casos de uso con agentes reales |
+## 7. Matriz Inicial de Riesgos y Mitigación
+
+| ID | Riesgo Identificado | Impacto | Probabilidad | Estrategia de Mitigación |
+|---|---|---|---|---|
+| **R-01** | Confusión judicial o pericial considerando el cálculo como peritaje oficial inapelable | Alto | Media | Inclusión forzosa en UI e informes de la advertencia técnica y legal; exposición obligatoria de fórmulas y márgenes de error. |
+| **R-02** | Tratamiento no conforme de datos de carácter personal en atestados policiales | Alto | Baja | Minimización de campos personales, opción de pseudonimización y validación formal con el DPO municipal. |
+| **R-03** | Sobrecarga de rendimiento en el lienzo 2D al reproducir múltiples trayectorias complejas | Medio | Media | Separación estricta entre el cálculo cinemático en servidor y el renderizado optimizado en Canvas 2D en cliente. |
+| **R-04** | Discrepancia entre mediciones de campo por falta de definición del punto de referencia | Medio | Media | Exigencia en el modelo de datos de vincular toda cota a un punto singular fijo unívoco (hito, esquina, farola). |

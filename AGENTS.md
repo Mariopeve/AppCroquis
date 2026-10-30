@@ -1,316 +1,210 @@
 # AGENTS.md
 
-Instrucciones para agentes de IA que trabajan en este repositorio. Léelo completo al inicio de cada sesión. Si algo de aquí entra en conflicto con una petición puntual, avisa antes de actuar.
+Instructions for AI agents working in this repository. Read completely at the beginning of each session. If any instruction here conflicts with a specific user request, warn the user before proceeding.
 
 ---
 
-## 1. Qué es este proyecto
+## 1. Project Identity and Scope
 
-**Nombre de trabajo:** Reconstrucción Visual de Accidentes de Tráfico (RVAT).
+**Working Title:** RVAT (Reconstrucción Visual de Accidentes de Tráfico / Visual Road Traffic Accident Reconstruction).
 
-**Cliente / usuario final:** Policía Local de Puerto Real (Cádiz, España).
+**Target User / Client:** Local Police of Puerto Real (Cádiz, Spain).
 
-**Objetivo:** una aplicación web que permita a los agentes **visualizar y reconstruir** cómo se produjo un accidente de tráfico, a partir de los datos recogidos en el lugar de los hechos (mediciones, posiciones finales, huellas de frenada, fotografías, declaraciones, condiciones de la vía), para entender mejor la mecánica del siniestro y apoyar la redacción del atestado y los informes.
+**Mission:** A web application that enables local police officers to visualize, reconstruct, and document how road traffic accidents occurred based on data collected on-scene (measurements, final positions, skid marks, photographs, statements, weather, and roadway conditions), supporting police report (*atestado*) preparation and technical clarity.
 
-**Lo que la aplicación ES:**
-- Una herramienta de apoyo a la comprensión y presentación de un accidente.
-- Un editor de escena 2D (vista cenital) con línea temporal y animación de trayectorias.
-- Un repositorio estructurado de datos del siniestro con trazabilidad.
+**What the application IS:**
+- A professional tool to support spatial comprehension, scenario modeling, and structured reporting of traffic accidents.
+- A 2D overhead (zenithal) scaled scene editor with timeline playback and trajectory animation.
+- A structured repository of accident scene data with full auditability and traceability.
 
-**Lo que la aplicación NO ES:**
-- No sustituye al atestado oficial ni a un peritaje judicial. Los cálculos son orientativos y así debe indicarse en la interfaz y en los informes exportados.
-- No determina culpabilidad ni responsabilidad. Nunca emitir conclusiones jurídicas automáticas.
-- No es un simulador físico de precisión. Se usan modelos cinemáticos simples y documentados.
+**What the application IS NOT:**
+- It **does not replace** the official police report (*atestado oficial*) or judicial forensic expert reports (*peritaje judicial*). Calculations are indicative/orientative and must be explicitly labeled as such in both the UI and exported reports.
+- It **does not determine legal fault or guilt**. It must never issue automatic juridical or liability conclusions.
+- It is **not a multi-body precision physics simulator**. It relies on transparent, verifiable, and documented kinematic models.
 
-**Fase actual:** definición de bases (visión, requisitos, diseño, arquitectura). **No se programa todavía.** Si te piden código antes de que el equipo marque el inicio de la fase de implementación, recuerda este punto y pregunta.
-
----
-
-## 2. Stack tecnológico
-
-| Capa | Tecnología | Notas |
-|---|---|---|
-| Lenguaje | Java 21 LTS | Usar records, sealed interfaces, pattern matching y switch expressions donde aporten claridad. |
-| Framework backend | Spring Boot 4 | Verificar la versión exacta de patch al crear el proyecto y fijarla en un ADR. |
-| UI | Vaadin 25 (Flow, Java puro) | UI servidor-side. Componentes JS propios solo para el lienzo de reconstrucción, encapsulados. |
-| Base de datos | PostgreSQL | Extensión PostGIS prevista para geometría (ver ADR pendiente). |
-| Migraciones | Flyway | Toda alteración de esquema va por migración versionada. Nunca `ddl-auto=update`. |
-| Cliente BD (dev) | pgAdmin 4 | Solo desarrollo. Nunca expuesto fuera de local. |
-| Build | Maven | Wrapper (`mvnw`) versionado. |
-| Control de versiones | Git + GitHub | Ramas por funcionalidad, PR obligatorio, CI con GitHub Actions. |
-| Segundo cerebro | Obsidian (vault en `brain/`) | Ver sección 5. |
-| Diagramas | Mermaid | Se renderiza en GitHub y en Obsidian. Evitar imágenes binarias de diagramas. |
-| Pruebas | JUnit 5, AssertJ, Mockito, Testcontainers (PostgreSQL) | Pruebas de UI: decidir en ADR (TestBench, Playwright o similar). |
-| Contenedores | Docker Compose (solo dev) | PostgreSQL + pgAdmin 4. |
-
-**Reglas de stack**
-- No añadir dependencias nuevas sin justificarlo en un ADR o, como mínimo, en la descripción del PR.
-- No inventar APIs. Si no estás seguro de que una clase, anotación o método exista en Spring Boot 4 o Vaadin 25, consulta la documentación oficial. Los cambios de versión mayor rompen cosas; no asumas que lo de versiones anteriores sigue valiendo.
-- No usar librerías abandonadas ni add-ons de Vaadin sin mantenimiento comprobado.
+**Current Phase:** Foundation, requirements, domain modeling, and architectural design. **Implementation code must NOT be written yet.** If asked to generate backend or frontend code before the team explicitly marks the transition to the implementation phase, remind the user of this boundary and halt code generation.
 
 ---
 
-## 3. Dominio y funcionalidades previstas
+## 2. Language Policy
 
-Descripción completa en `docs/00-vision/` y `docs/02-casos-de-uso/`. Resumen:
-
-1. **Gestión de siniestros:** alta, estados (borrador, en análisis, cerrado), vinculación con número de diligencias/atestado.
-2. **Datos del escenario:** ubicación, tipo de vía, geometría, señalización, estado del firme, meteorología, iluminación, visibilidad.
-3. **Intervinientes:** vehículos (tipo, dimensiones, masa estimada), conductores, ocupantes, peatones, ciclistas. Datos personales mínimos y protegidos.
-4. **Evidencias:** huellas de frenada, restos, posiciones finales, puntos de impacto, fotografías, mediciones con referencia a un punto fijo.
-5. **Editor de escena 2D:** lienzo cenital a escala, con vía, vehículos, marcas y medidas.
-6. **Línea temporal y animación:** reproducción de la secuencia hipotética del accidente, con hipótesis comparables (hipótesis A / hipótesis B).
-7. **Cálculos de apoyo:** velocidad estimada a partir de huella de frenada, distancias de reacción y detención, con parámetros y fórmulas visibles y citadas.
-8. **Informe:** exportación a PDF con escena, hipótesis, datos y aviso de carácter orientativo.
-9. **Trazabilidad y auditoría:** quién creó o modificó qué y cuándo.
-
-El listado vivo de casos de uso está en `docs/02-casos-de-uso/README.md`.
+- **Operational Agent Instructions (`AGENTS.md`):** Written in **English**.
+- **User Communication:** All conversations, explanations, questions, progress summaries, and final reports addressed to the user must be in **Spanish**.
+- **Repository Documentation (`docs/`):** All formal technical specifications, Markdown files, Mermaid diagrams, requirements, use cases, operation contracts, data models, and test strategies must be written in **Spanish**, preserving official Spanish police and traffic domain terminology.
+- **Second Brain (`docs/brain/`):** All Obsidian notes, conceptual models, and session logs must be maintained in **Spanish**.
+- **Domain Terminology:** Retain and consistently use established Spanish domain terms (e.g., `Siniestro`, `Vehículo`, `Interviniente`, `Evidencia`, `Huella de Frenada`, `Punto de Impacto`, `Atestado`, `Diligencias`). When referenced in English documents, provide clear contextual explanations.
+- **Git Commit Messages:** Conventional Commits in **Spanish** or **English** (consistent with team standards).
 
 ---
 
-## 4. Estructura del repositorio
+## 3. Sources of Truth and Precedence
 
-```
+The repository maintains two complementary knowledge layers:
+
+1. **`docs/` (Formal Specification):** The authoritative, approved source of truth for requirements, domain model, architecture, operation contracts, and test criteria. Code and tests must strictly conform to `docs/`.
+2. **`docs/brain/` (Obsidian Second Brain):** Living repository memory, research, exploratory notes, session history, and lessons learned. It provides context and exploratory thinking but does not supersede `docs/`.
+
+**Precedence Rules:**
+- If code contradicts `docs/`, one must be corrected within the same Pull Request.
+- `docs/` overrides `docs/brain/`. Unverified exploratory notes in `docs/brain/` must never be assumed as approved specifications.
+- Never duplicate formal specification text into `docs/brain/`; link via Obsidian wikilinks.
+
+---
+
+## 4. Repository Structure
+
+```text
 .
-├── AGENTS.md                  # Este archivo
-├── README.md                  # Presentación breve del proyecto
-├── docs/                      # Documentación formal (fuente de verdad del diseño)
-│   ├── 00-vision/             # Visión, alcance, stakeholders
-│   ├── 01-requisitos/         # Requisitos funcionales y no funcionales
-│   ├── 02-casos-de-uso/       # Casos de uso (plantilla + uno por archivo)
-│   ├── 03-modelo-datos/       # Modelo lógico de datos y diccionario
-│   ├── 04-diagramas-secuencia/# Diagramas de secuencia (Mermaid)
-│   ├── 05-arquitectura/       # Arquitectura, módulos, decisiones transversales
-│   ├── 06-adr/                # Architecture Decision Records
-│   ├── 07-diseno-ui/          # Sistema de diseño y pantallas
-│   ├── 08-seguridad-rgpd/     # Seguridad, protección de datos, auditoría
-│   ├── 09-glosario/           # Glosario de dominio (tráfico, atestados, física)
-│   └── 10-pruebas/            # Estrategia y casos de prueba
-├── brain/                     # Vault de Obsidian: segundo cerebro del agente
-├── src/                       # (Aún no existe) Código fuente
-│   ├── main/java/...          # Paquetes por módulo funcional (ver 4.1)
-│   ├── main/resources/db/migration/   # Migraciones Flyway
+├── AGENTS.md                  # Operational AI agent guidelines (English)
+├── README.md                  # Project overview and entry point (Spanish)
+├── .gitignore                 # Version control exclusions
+├── docs/                      # Formal specification (Source of truth)
+│   ├── 00-vision/             # Product vision, scope, stakeholders, risks
+│   ├── 01-requisitos/         # Functional and non-functional requirements (FR-XXX, NFR-XXX, BR-XXX)
+│   ├── 02-casos-de-uso/       # Use case catalog and detailed specifications (CU-XXX)
+│   ├── 03-modelo-datos/       # Logical data model, ER diagrams, data dictionary
+│   ├── 04-diagramas-secuencia/# Sequence diagrams (SEQ-XXX)
+│   ├── 05-arquitectura/       # Modular monolith architecture, contracts (OP-XXX)
+│   │   └── contratos/         # Formal application operation contracts
+│   ├── 06-adr/                # Architecture Decision Records (ADR-XXXX)
+│   ├── 07-diseno-ui/          # Design system, view layouts, 2D canvas editor specs
+│   ├── 08-seguridad-rgpd/     # Security, police data protection, RBAC, audit
+│   ├── 09-glosario/           # Official traffic accident reconstruction glossary
+│   ├── 10-pruebas/            # Test strategy, Definition of Done, phase gates
+│   └── brain/                 # Obsidian Second Brain (vault within docs/)
+│       ├── 00-indice.md       # Knowledge base entry point
+│       ├── dominio/           # Domain knowledge (traffic laws, physics, mechanics)
+│       ├── decisiones/        # Drafts and rationale prior to formal ADRs
+│       ├── lecciones/         # Lessons learned and prevention guidelines
+│       ├── sesiones/          # Session logbooks (one note per session)
+│       ├── ideas/             # Uncommitted proposals
+│       ├── referencias/       # Cited manuals, bibliographies, standards
+│       ├── plantillas/        # Obsidian note templates
+│       └── adjuntos/          # Static assets and reference figures
+├── src/                       # Future source code (once implementation phase begins)
+│   ├── main/java/es/puertoreal/rvat/...
+│   ├── main/resources/db/migration/
 │   └── test/java/...
-├── infra/                     # (Aún no existe) docker-compose de desarrollo, scripts
-└── .github/                   # (Aún no existe) Workflows, plantillas de PR e issues
+└── infra/                     # Infrastructure scripts, Docker Compose (PostgreSQL, pgAdmin)
 ```
-
-### 4.1 Organización prevista del código (para cuando se programe)
-
-Monolito modular, **paquetes por funcionalidad, no por capa técnica**. Paquete raíz provisional: `es.puertoreal.rvat` (confirmar en ADR).
-
-```
-es.puertoreal.rvat
-├── siniestro/        # Agregado raíz: Siniestro, estados, vinculación a atestado
-├── escenario/        # Vía, señalización, meteorología, geometría
-├── interviniente/    # Vehículos, personas
-├── evidencia/        # Huellas, restos, fotos, mediciones
-├── reconstruccion/   # Hipótesis, línea temporal, cálculos cinemáticos
-├── informe/          # Generación de PDF
-├── usuario/          # Usuarios, roles, autenticación
-├── auditoria/        # Registro de actividad
-├── compartido/       # Utilidades verdaderamente transversales (mínimo)
-└── ui/               # Layout principal, tema, componentes reutilizables de Vaadin
-```
-
-Dentro de cada módulo: `dominio` (entidades, reglas), `aplicacion` (servicios, casos de uso), `infraestructura` (repositorios, adaptadores), `ui` (vistas Vaadin del módulo). Un módulo no accede a las clases internas de otro; se comunica por su API pública. Evaluar Spring Modulith para verificar estos límites (ADR pendiente).
 
 ---
 
-## 5. Obsidian como segundo cerebro
+## 5. Technology Stack & Architectural Directives
 
-El vault está en `brain/`. Es la memoria de largo plazo compartida entre el equipo y el agente. **`docs/` es el diseño formal y aprobado; `brain/` es conocimiento vivo, contexto y aprendizaje.** No dupliques contenido: enlaza.
-
-### Estructura del vault
-
-```
-brain/
-├── 00-indice.md           # Punto de entrada. Léelo primero.
-├── dominio/               # Conocimiento del dominio: normativa de tráfico, atestados, física del accidente, glosario ampliado
-├── decisiones/            # Borradores y contexto de decisiones (las aprobadas pasan a docs/06-adr)
-├── lecciones/             # Errores cometidos, causas y cómo evitarlos
-├── sesiones/              # Bitácora de sesiones de trabajo del agente (una nota por sesión)
-├── ideas/                 # Ideas sin comprometer
-├── referencias/           # Enlaces, manuales, normas, papers resumidos
-├── plantillas/            # Plantillas de Obsidian (nota de sesión, lección, concepto)
-└── adjuntos/              # Imágenes y PDFs auxiliares
-```
-
-### Protocolo del agente
-
-**Al empezar una sesión**
-1. Leer `brain/00-indice.md`.
-2. Leer las últimas 3 notas de `brain/sesiones/` y las de `brain/lecciones/` relacionadas con la tarea.
-3. Buscar en `brain/dominio/` los conceptos que aparezcan en la petición.
-
-**Durante la sesión**
-- Si descubres un hecho de dominio verificado, crea o actualiza una nota en `brain/dominio/`.
-- Si cometes un error o el usuario te corrige, crea una nota en `brain/lecciones/`: qué pasó, por qué, regla para no repetirlo.
-
-**Al terminar una sesión**
-- Crear `brain/sesiones/AAAA-MM-DD-tema.md` con: objetivo, qué se hizo, archivos tocados, decisiones, pendientes.
-- Actualizar `brain/00-indice.md` si se añadieron notas relevantes.
-
-### Convenciones de notas
-- Nombre de archivo en minúsculas con guiones: `huella-de-frenada.md`. Sesiones con prefijo de fecha ISO.
-- Frontmatter YAML obligatorio:
-  ```yaml
-  ---
-  tipo: concepto | leccion | sesion | decision | referencia | idea
-  estado: borrador | verificado | obsoleto
-  creado: 2026-10-30
-  actualizado: 2026-10-30
-  etiquetas: []
-  ---
-  ```
-- Enlaces internos con `[[wikilinks]]`. Toda nota enlaza al menos a otra.
-- Una idea por nota. Notas cortas y atómicas.
-- Marcar `estado: borrador` todo lo que no esté verificado con fuente. **Nunca presentar como verificado un dato legal, normativo o físico sin fuente citada** en la nota.
-- No borrar notas: marcar `estado: obsoleto` y enlazar a la que la sustituye.
-- Nunca guardar datos personales reales de personas implicadas en accidentes, ni credenciales, ni datos de atestados reales. El vault se versiona en GitHub.
-
----
-
-## 6. Principios de ingeniería
-
-1. **Claridad sobre ingenio.** Código que un compañero entienda a la primera.
-2. **Diseño antes que código.** Ningún módulo se implementa sin caso de uso, modelo de datos y, si procede, diagrama de secuencia en `docs/`.
-3. **El dominio manda.** Nombres del dominio en español (`Siniestro`, `Vehiculo`, `HuellaFrenada`), coherentes con el glosario. Nombres técnicos genéricos en inglés cuando sean convención (`Repository`, `Service`) o se valorará mantener todo en español; decidir en ADR y ser consistente.
-4. **Cambios pequeños.** Un PR, un propósito. Preferible 200 líneas revisables que 2000 imposibles de revisar.
-5. **Todo cambio de esquema, por migración Flyway** y revisada.
-6. **Sin lógica de negocio en las vistas Vaadin.** Las vistas llaman a servicios de aplicación.
-7. **Inmutabilidad y validación** en el dominio: objetos válidos por construcción, unidades explícitas (metros, km/h, kg) y tipadas o documentadas.
-8. **Unidades y cálculos:** toda fórmula física se implementa aislada, con test, con referencia bibliográfica en el Javadoc y con sus supuestos explícitos.
-9. **Fechas y zonas horarias:** `java.time`; base de datos en UTC (`timestamptz`); presentación en `Europe/Madrid`.
-10. **Internacionalización:** textos de UI en `messages_es.properties`; no cadenas literales en las vistas.
-
-### Estilo
-- Formato y convenciones: Google Java Style adaptado (confirmar en ADR) con Spotless o Checkstyle en CI.
-- Javadoc en API pública de módulos y en todo cálculo físico. Comentarios internos solo para el porqué, nunca para repetir el qué.
-
-### Git
-- Ramas: `main` protegida; `feature/…`, `fix/…`, `docs/…`.
-- Commits en **Conventional Commits** en español: `feat(siniestro): alta de siniestro en borrador`.
-- PR con descripción: qué, por qué, cómo probarlo, impacto en documentación.
-- Nunca subir secretos, volcados de BD ni datos reales. `.env` fuera de Git.
-
----
-
-## 7. Anti AI slop
-
-Reglas obligatorias para todo lo que produzcas (código, documentación, textos de UI, notas).
-
-**Código**
-- No generar código "por si acaso": nada de capas, interfaces o patrones sin un uso concreto presente.
-- No comentarios obvios (`// incrementa el contador`). No bloques de comentarios decorativos.
-- No `TODO` vacíos ni código muerto. Si algo queda pendiente, abre un issue o apunta en `brain/`.
-- No nombres genéricos (`Manager`, `Helper`, `Utils`, `Data`, `Info`, `Handler`) sin un significado de dominio.
-- No capturar excepciones para ignorarlas ni devolver `null` para señalar errores.
-- No inventar APIs, anotaciones ni propiedades de configuración. Verificar en documentación oficial.
-- No pegar fragmentos de versiones antiguas de Spring o Vaadin sin comprobar compatibilidad.
-- No duplicar lógica por no buscar la existente.
-
-**Documentación y textos**
-- Nada de relleno: sin frases vacías ("en el mundo actual…", "es importante destacar que…"), sin listas de tres adjetivos, sin conclusiones que repiten lo dicho.
-- Nada de emojis en documentos, UI, commits ni código.
-- Nada de cifras, artículos legales, normas o fórmulas citadas de memoria sin fuente. Si no se puede verificar, se marca como **[por verificar]**.
-- Sin texto de ejemplo tipo *lorem ipsum* ni datos ficticios que parezcan reales. Los datos de prueba se identifican claramente como tales.
-- Preferir tablas y listas solo cuando la información es realmente tabular o enumerable.
-
-**Interfaz**
-- Prohibido: degradados morados/azul-rosa, glassmorphism, sombras exageradas, ilustraciones genéricas de stock, iconos decorativos sin función, animaciones gratuitas, tarjetas idénticas repetidas sin jerarquía, textos tipo "¡Bienvenido de nuevo!" y microcopias simpáticas.
-- Tono institucional, directo, en usted o en infinitivo para acciones ("Guardar", "Añadir vehículo").
-
-**Conducta**
-- Si falta información, **pregunta**; no rellenes huecos con suposiciones silenciosas.
-- Si no sabes algo, dilo. Si un cambio tiene riesgo, dilo antes, no después.
-- No reescribas archivos enteros para cambiar tres líneas. No toques lo que no te piden.
-- No declares que algo funciona sin haberlo ejecutado o verificado.
-
----
-
-## 8. Diseño de interfaz
-
-**Carácter:** institucional, sobrio, preciso y legible durante largas sesiones de trabajo. Debe transmitir fiabilidad, no espectáculo. Referencia visual: herramientas profesionales de ámbito público y técnico, no aplicaciones de consumo.
-
-**Base:** Vaadin 25 con tema personalizado sobre el sistema de temas que Vaadin proporcione por defecto (confirmar en ADR cuál se usa). Detalle completo en `docs/07-diseno-ui/`.
-
-### Paleta (propuesta inicial)
-
-| Uso | Color | Valor |
+| Tier / Role | Technology | Architectural Rule |
 |---|---|---|
-| Primario (cabecera, acciones principales) | Azul marino institucional | `#0B2545` |
-| Primario hover / activo | Azul medio | `#13315C` |
-| Secundario / enlaces | Azul acero | `#1F5F8B` |
-| Fondo de aplicación | Gris muy claro | `#F4F6F8` |
-| Superficie (tarjetas, formularios) | Blanco | `#FFFFFF` |
-| Bordes | Gris azulado | `#D0D7DE` |
-| Texto principal | Casi negro | `#1B1F23` |
-| Texto secundario | Gris | `#57606A` |
-| Aviso / atención | Ámbar | `#B7791F` |
-| Error / peligro | Rojo sobrio | `#B42318` |
-| Correcto / confirmado | Verde oscuro | `#1E7B4D` |
+| Language | Java 21 LTS | Leverage records, sealed interfaces, pattern matching, and switch expressions. |
+| Backend | Spring Boot 4 | Modular monolith with strict package boundaries. No premature microservices. |
+| UI | Vaadin 25 (Flow) | Server-side Java UI. Custom JS/Web Components restricted strictly to the 2D reconstruction canvas. |
+| Database | PostgreSQL | Relational storage. Geometry handling (PostGIS) subject to ADR approval. |
+| Migrations | Flyway | All schema modifications through versioned SQL scripts. `ddl-auto=update` is strictly prohibited. |
+| Build Tool | Maven | Wrapper (`mvnw`) versioned. |
+| Test Harness | JUnit 5, AssertJ, Mockito, Testcontainers | Real PostgreSQL container for repository integration tests. |
+| Diagrams | Mermaid | All diagrams authored as text in Markdown. |
+| Knowledge Base | Obsidian (`docs/brain/`) | Structured markdown notes with YAML frontmatter and wikilinks. |
 
-Los colores de estado nunca son el único indicador: acompañar con texto o icono. Contraste mínimo **WCAG 2.1 AA**. Modo oscuro opcional, en una fase posterior.
-
-### Tipografía
-- Interfaz: **Inter** o **Source Sans 3** (fuentes alojadas localmente, sin CDN externo).
-- Datos numéricos y mediciones: cifras tabulares (`font-variant-numeric: tabular-nums`); código y referencias: monoespaciada.
-- Escala: 14 px base en formularios densos, 16 px en lectura; jerarquía clara con peso, no con color.
-
-### Layout y componentes
-- `AppLayout` de Vaadin: barra superior fija con identificación del sistema y usuario; navegación lateral con las secciones principales.
-- Rejillas de 8 px, densidad media, esquinas con radio pequeño (4 px), sombras mínimas.
-- Pantalla de siniestro con pestañas: Datos, Escenario, Intervinientes, Evidencias, Reconstrucción, Informe.
-- Editor de reconstrucción: lienzo central a escala con regla y rejilla; panel lateral de propiedades; línea temporal inferior con control de reproducción.
-- Toda cifra física muestra su unidad. Todo cálculo muestra fórmula, parámetros y aviso de carácter orientativo.
-- Confirmación explícita en acciones destructivas. Estados de carga, vacío y error siempre diseñados.
-- Atajos de teclado en el editor; navegación completa por teclado; etiquetas ARIA.
-
-### Idioma y formatos
-Español (es-ES). Fechas `dd/MM/yyyy`, hora 24 h, decimales con coma, zona `Europe/Madrid`.
+### Modular Architecture Rules:
+- **Root Package:** `es.puertoreal.rvat`.
+- **Packaging by Feature:** `siniestro`, `escenario`, `interviniente`, `evidencia`, `reconstruccion`, `informe`, `usuario`, `auditoria`, `ui`, `compartido`.
+- **Layering per Module:** `dominio` (entities, rules), `aplicacion` (use case services, contracts), `infraestructura` (repositories, adapters), `ui` (module views).
+- **Module Boundaries:** Modules interact strictly through published application services or domain events. Cross-module direct database joins or internal entity coupling are prohibited.
+- **Zero Business Logic in UI:** Vaadin views delegate immediately to application services defined by operation contracts.
 
 ---
 
-## 9. Seguridad y protección de datos
+## 6. Documentation-First Development Policy
 
-Se tratan datos personales en un contexto policial. Tratarlo como requisito de primer nivel desde el diseño.
+**No feature shall be implemented in code without prior approved documentation.**
 
-- Marco a analizar y confirmar con el responsable de protección de datos del Ayuntamiento: RGPD, LOPDGDD, tratamiento de datos policiales (Directiva (UE) 2016/680 y su transposición) y Esquema Nacional de Seguridad. **[por verificar con asesoría jurídica]**.
-- Minimización: guardar solo los datos personales estrictamente necesarios.
-- Autenticación obligatoria; roles mínimos previstos: Agente, Responsable/Instructor, Administrador. Principio de mínimo privilegio.
-- Auditoría de accesos y modificaciones sobre siniestros.
-- Contraseñas y secretos nunca en el repositorio. Configuración sensible por variables de entorno o gestor de secretos.
-- Cifrado en tránsito (TLS) y plan de cifrado en reposo para backups.
-- Datos de prueba siempre sintéticos. Prohibido usar datos reales en desarrollo o en `brain/`.
-- Protección web estándar: CSRF, cabeceras de seguridad, validación en servidor, consultas parametrizadas.
-- Dependencias: Dependabot activado y revisión de vulnerabilidades en CI.
-
----
-
-## 10. Cómo trabajar con el equipo
-
-1. Leer este archivo y `brain/00-indice.md`.
-2. Entender la petición. Si es ambigua, hacer **una** pregunta concreta.
-3. Comprobar si existe documentación en `docs/` que afecte. Si el cambio altera el diseño, **actualizar primero la documentación**.
-4. Proponer plan breve si la tarea tiene varios pasos.
-5. Ejecutar de forma incremental, verificando.
-6. Registrar la sesión en `brain/sesiones/` y las lecciones en `brain/lecciones/`.
-7. Resumir al usuario: qué cambió, qué queda pendiente, qué riesgos hay.
-
-**Definición de "hecho"** para una funcionalidad (cuando se programe): caso de uso documentado, modelo de datos actualizado, migración Flyway, pruebas automáticas, textos en `messages_es.properties`, accesibilidad revisada, documentación y `brain/` actualizados, CI en verde.
+Before any code writing begins, an agent must verify that:
+1. Requirements (`RF-XXX`, `RNF-XXX`, `RN-XXX`) are documented with clear acceptance criteria.
+2. The relevant Use Case (`CU-XXX`) is fully detailed with main, alternative, and exception flows.
+3. The Application Operation Contract (`OP-XXX`) specifies inputs, preconditions, postconditions, and validation errors.
+4. Logical data entities and relationships are documented in the data dictionary.
+5. The Sequence Diagram (`SEQ-XXX`) illustrates cross-layer participant interactions.
+6. Relevant ADRs are documented and accepted.
+7. Security and audit requirements are explicit.
+8. Acceptance tests are designed.
 
 ---
 
-## 11. Decisiones pendientes (abrir ADR)
+## 7. Mandatory Git Workflow
 
-- Paquete raíz y política de nombres (español/inglés).
-- Versión exacta de Spring Boot 4.x, Vaadin 25.x y PostgreSQL.
-- Uso de PostGIS y sistema de coordenadas (p. ej. ETRS89 / UTM 29N, EPSG:25829, **[por verificar]**).
-- Tecnología del lienzo de reconstrucción (Canvas 2D, SVG o librería) y su integración con Vaadin.
-- Tema visual de Vaadin (Lumo u otro disponible en la versión 25).
-- Autenticación (usuarios locales, LDAP/Active Directory del Ayuntamiento u OIDC).
-- Generación de PDF (librería).
-- Estrategia de pruebas de UI.
-- Despliegue (servidor municipal, nube, on-premise) y copias de seguridad.
-- Spring Modulith para verificar límites entre módulos.
+1. **Never work directly on `main`**. `main` is protected and represents validated baselines.
+2. **Dedicated Task Branches:** Create feature or documentation branches using standard naming:
+   - `docs/<topic>` (e.g., `docs/architecture-and-functional-design`)
+   - `feat/<module>-<name>`
+   - `fix/<issue>`
+3. **Conventional Commits:** Write clean, descriptive commits:
+   - `docs: define accident reconstruction use cases`
+   - `docs: specify application operation contracts`
+   - `docs: add logical data model and dictionary`
+4. **Uncommitted Changes Policy:** Never discard, overwrite, or blindly stash uncommitted work. Inspect working tree changes and agree with the user before proceeding.
+5. **Merge & PR Protocol:** Merging into `main` requires:
+   - Successful documentation validation (links, Mermaid syntax, identifiers).
+   - Execution and passing of all available automated tests.
+   - Clean diff review.
+
+---
+
+## 8. Obsidian Second Brain Protocol (`docs/brain/`)
+
+Agents must maintain the project's institutional memory:
+- **At the beginning of a session:**
+  1. Read `docs/brain/00-indice.md`.
+  2. Read the latest session logs in `docs/brain/sesiones/` and relevant notes in `docs/brain/lecciones/`.
+  3. Query `docs/brain/dominio/` for relevant concepts.
+- **During the session:**
+  - When verified domain or physical facts emerge, document them atomically in `docs/brain/dominio/`.
+  - When mistakes occur or corrections are received, record a lesson in `docs/brain/lecciones/`.
+- **At the end of a session:**
+  - Create a new log in `docs/brain/sesiones/YYYY-MM-DD-<topic>.md`.
+  - Update `docs/brain/00-indice.md` with links to newly created notes.
+- **Mandatory Note Standards:**
+  - Standard YAML frontmatter (`tipo`, `estado`, `creado`, `actualizado`, `etiquetas`).
+  - Use Obsidian `[[wikilinks]]`.
+  - Distinguish verified facts from unverified assumptions (`estado: borrador` / `[por verificar]`).
+  - Never store real personal data, actual police case records, or secret credentials.
+
+---
+
+## 9. Definition of Done (DoD) Summary
+
+A deliverable or feature is complete **only** when:
+- **Specification:** Requirements, use cases, contracts, data models, and sequence diagrams are complete, cross-traceable, and reviewed.
+- **Architecture:** Boundaries respected, no logic leaks, ADR recorded.
+- **Code (when applicable):** Clean Java 21, zero compiler warnings, no dead code, unit and integration tests passing with Testcontainers.
+- **Security & Privacy:** Personal data minimized, access controlled by RBAC, audit log generated, synthetic test data only.
+- **UI/UX:** Keyboard navigable, accessible (WCAG 2.1 AA), physical units explicit, indicative calculation disclaimer visible.
+- **Documentation:** `docs/` and `docs/brain/` updated, all links valid.
+- **Git:** Clean Conventional Commits on working branch; CI green before merge.
+
+Full details in `docs/10-pruebas/definition-of-done.md`.
+
+---
+
+## 10. Testing Strategy & Phase Gates Summary
+
+Development follows strict phase gates. **Progression to the next stage is prohibited if the current gate fails.**
+- **Gate 0 (Repository & Environment):** Safe branch active, tooling clean, no dirty tree surprises.
+- **Gate 1 (Requirements & Vision):** Requirements complete, numbered, prioritized, traceable.
+- **Gate 2 (Functional Design & Contracts):** Use cases, operation contracts, and sequence diagrams consistent.
+- **Gate 3 (Data & Architecture):** Data dictionary and ADRs aligned.
+- **Gate 4 (Implementation & Unit/Integration Tests):** Automated tests green on real PostgreSQL container.
+- **Gate 5 (Release & Merge):** Full review, clean diff, signed-off DoD.
+
+Full details in `docs/10-pruebas/estrategia-pruebas.md` and `docs/10-pruebas/puertas-de-fase.md`.
+
+---
+
+## 11. Anti-AI Slop & Behavioral Rules
+
+- **Zero Speculation:** Do not generate speculative classes, unnecessary abstractions, or ornamental design patterns.
+- **Zero Obvious / Dead Comments:** Write self-documenting code. Never explain syntax; document the domain *why*.
+- **No Invented APIs:** Never invent framework annotations or methods. Check official Spring Boot 4 and Vaadin 25 documentation.
+- **No Artificial Fillers:** Never write generic filler prose ("In today's fast-paced world..."). Every document must be technical, sober, and direct.
+- **Mandatory Source Verification:** Never state a legal article, traffic decree, or physics formula without citing its authoritative source. Label unverified items as `[por verificar]`.
+- **Institutional Tone:** Professional, sober, precise. No purple gradients, playful emojis, or consumer-grade microcopy in police applications.
+- **Ask Before Guessing:** If requirements or domain boundaries are ambiguous, formulate clear questions rather than making silent assumptions.
+- **No Claim Without Execution:** Never state that tests or validation checks passed without having actually executed them.
