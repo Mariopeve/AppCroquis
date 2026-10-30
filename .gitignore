@@ -1,0 +1,48 @@
+# Java / Maven
+target/
+*.class
+*.log
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Vaadin
+node_modules/
+frontend/generated/
+src/main/bundles/
+vite.generated.ts
+vite.config.ts.timestamp-*
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Datos locales
+*.dump
+*.sql.gz
+pgadmin-data/
+postgres-data/
+
+# Obsidian (se versiona el contenido, no el estado de la interfaz)
+docs/brain/.obsidian/workspace.json
+docs/brain/.obsidian/workspace-mobile.json
+docs/brain/.obsidian/cache
+docs/brain/.trash/
+brain/.obsidian/workspace.json
+brain/.obsidian/workspace-mobile.json
+brain/.obsidian/cache
+brain/.trash/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
