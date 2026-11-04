@@ -1,7 +1,7 @@
 ---
 estado: borrador
-version: 1.0
-actualizado: 2026-10-30
+version: 1.1
+actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
@@ -34,6 +34,16 @@ Este directorio define los **Contratos de Operación de Aplicación (Application
 | **OP-REC-003** | Calcular Velocidad Cinemática por Frenada | `reconstruccion` | CU-008 | Transaccional (Cálculo y Persistencia) |
 | **OP-INF-001** | Generar y Compilar Informe Técnico PDF | `informe` | CU-009 | Solo Lectura + Registro Auditoría |
 | **OP-AUD-001** | Registrar Evento Inmutable de Auditoría | `auditoria` | Transversal / CU-011 | Transaccional (`REQUIRES_NEW`) |
+| **OP-USU-001** | Gestionar Usuarios y Permisos (administrador) | `usuario` | CU-010 | Transaccional (Escritura) |
+| **OP-USU-002** | Registrar Cuenta | `usuario` | CU-013 | Transaccional (Escritura) |
+| **OP-USU-003** | Verificar Correo Electrónico | `usuario` | CU-013 | Transaccional (Escritura) |
+| **OP-USU-004** | Recuperar Contraseña | `usuario` | CU-015 | Transaccional (Escritura) |
+| **OP-USU-005** | Gestionar Cuenta Propia | `usuario` | CU-017 | Transaccional (Escritura) |
+| **OP-USU-006** | Iniciar y Cerrar Sesión | `usuario` | CU-014 | Transaccional (Escritura) |
+| **OP-CRO-001** | Guardar y Consultar Croquis | `croquis` | CU-016 | Transaccional (Escritura) |
+| **OP-CRO-002** | Gestionar Proyectos | `croquis` | CU-016 | Transaccional (Escritura) |
+| **OP-CRO-003** | Exportar Croquis a PDF y PNG | `croquis` | CU-018, CU-012 | Solo Lectura |
+| **OP-CRO-004** | Administrar Trabajos de Usuarios | `croquis` | CU-019 | Transaccional (Escritura) |
 
 ---
 

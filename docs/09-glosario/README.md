@@ -1,6 +1,6 @@
 ---
 estado: borrador
-version: 1.0
+version: 1.1
 actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
@@ -22,4 +22,10 @@ Este glosario formaliza los términos técnicos y policiales utilizados en RVAT 
 | **Punto Probable de Impacto (PPI)**| Ubicación geométrica estimada donde se produjo el contacto inicial físico entre vehículos o vehículo-peatón. | Dinámica de colisiones. |
 | **Posición Final de Inmovilización**| Posición y orientación en reposo absoluto en la que quedan los vehículos y restos tras el suceso. | Inspección técnico-ocular policial. |
 | **Hipótesis de Reconstrucción** | Versión técnica fundamentada que propone una secuencia cinemática concreta sobre cómo ocurrieron los hechos. Admite versiones alternativas independientes. | Metodología de análisis de accidentes. |
+| **Usuario sin cuenta** | Perfil por defecto. Accede al editor sin registrarse, crea y exporta croquis, pero no puede guardarlos en el servidor. | Decisión de producto 2026-11-04 (`RF-014`). |
+| **Usuario registrado** | Perfil con cuenta activa (correo verificado). Guarda y gestiona sus proyectos y croquis y solo accede a los suyos. | Decisión de producto 2026-11-04 (`RF-012`). |
+| **Cuenta pendiente de verificación** | Cuenta creada cuyo correo aún no se ha confirmado. No puede guardar trabajos; usa el editor como usuario sin cuenta. | `RF-016`, `RN-009`. |
+| **Croquis individual** | Croquis guardado que no pertenece a ningún proyecto. | `RF-020`. |
+| **Proyecto** | Contenedor de croquis de un usuario registrado. Si agrupa fases de un mismo accidente: pendiente (Q3). | `RF-021`. |
+| **Sesión persistente** | Sesión que se mantiene iniciada mediante la casilla «Recordarme», con token revocable y sin guardar la contraseña en el navegador. | `RS-009`. |
 | **Coeficiente de Rozamiento ($\mu$)** | Parámetro adimensional que cuantifica la adherencia entre el neumático y el pavimento en función del tipo de superficie y su estado (seco, mojado). | Criterio técnico policial / Tablas Baker-Fricke. |

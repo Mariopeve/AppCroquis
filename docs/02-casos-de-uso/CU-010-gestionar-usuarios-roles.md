@@ -1,75 +1,74 @@
 ---
 id: CU-010
-nombre: Gestionar Usuarios y Asignación de Roles
-actor_principal: Administrador del Sistema
+nombre: Gestionar Usuarios y Permisos
+actor_principal: Administrador
 actores_soporte: Ninguno
 estado: borrador
-version: 1.0
-actualizado: 2026-10-30
+version: 2.0
+actualizado: 2026-11-04
 ---
 
-# CU-010: Gestionar Usuarios y Asignación de Roles
+# CU-010: Gestionar Usuarios y Permisos
+
+> [!NOTE]
+> Versión 2.0 (2026-11-04). Sustituye a la versión 1.0, en la que el administrador daba de alta a usuarios policiales con NIP/placa y correo institucional. El registro de cuentas es ahora abierto y lo realiza cada persona (CU-013). El administrador gestiona las cuentas existentes.
 
 ## 1. Identificación y Objetivo
 - **Identificador:** CU-010
-- **Nombre:** Gestionar Usuarios y Asignación de Roles
-- **Objetivo:** Permitir al Administrador dar de alta usuarios del cuerpo de la Policía Local, asignar número de placa profesional, credenciales seguras, habilitar/deshabilitar cuentas y asignar roles de acceso según el principio de mínimo privilegio (`Agente`, `Instructor`, `Administrador`).
-- **Actor Principal:** Administrador del Sistema.
+- **Nombre:** Gestionar Usuarios y Permisos
+- **Objetivo:** Permitir al administrador consultar todas las cuentas, suspenderlas o reactivarlas, cambiar su perfil y eliminarlas, con trazabilidad completa.
+- **Actor Principal:** Administrador.
 - **Actores de Soporte:** Ninguno.
 
 ---
 
 ## 2. Precondiciones y Disparadores
 - **Precondiciones:**
-  1. El usuario está autenticado y posee exclusivamente el rol `Administrador`.
+  1. El usuario está autenticado y tiene el perfil `ADMINISTRADOR`.
 - **Disparador:**
-  - El usuario pulsa la opción **"Administración > Usuarios"** en el menú de navegación.
+  - El administrador pulsa **«Administración > Usuarios»**.
 
 ---
 
 ## 3. Flujo Principal de Éxito
-1. El Administrador accede a la tabla de usuarios registrados, donde visualiza número de placa profesional, nombre/alias, rol asignado, estado de cuenta (`Activa`, `Suspendida`) y fecha de último acceso.
-2. El Administrador pulsa **"Nuevo Usuario"**.
-3. El sistema solicita:
-   - Nombre de usuario / login.
-   - Número de Identificación Profesional (NIP / Placa).
-   - Rol del sistema: `Agente`, `Instructor / Responsable`, `Administrador`.
-   - Correo electrónico institucional `@puertoreal.es`.
-4. El Administrador pulsa **"Crear Usuario"**.
-5. El sistema valida que el nombre de usuario y el NIP no estén duplicados.
-6. El sistema genera la cuenta, emite un enlace de activación temporal o contraseña provisional robusta y persiste la entidad `Usuario`.
-7. El sistema registra el alta en la auditoría inmutable (`RS-003`).
-8. El sistema muestra mensaje de confirmación y actualiza la cuadrícula de usuarios.
+1. El sistema muestra la tabla de cuentas con apodo, correo, estado de cuenta (`PENDIENTE_VERIFICACION`, `ACTIVA`, `SUSPENDIDA`), perfil (`REGISTRADO`, `ADMINISTRADOR`), fecha de alta y último acceso, con búsqueda por apodo o correo.
+2. El administrador selecciona una cuenta y elige una acción: **«Suspender»**, **«Reactivar»** o **«Cambiar perfil»**.
+3. El sistema solicita una justificación breve.
+4. El administrador confirma.
+5. El sistema aplica el cambio de forma inmediata (una cuenta suspendida no puede iniciar sesión y se invalidan sus sesiones persistentes).
+6. El sistema registra la acción en la auditoría con la identidad del administrador y la cuenta afectada (`RS-012`).
+7. El sistema actualiza la tabla y confirma la operación.
 
 ---
 
 ## 4. Flujos Alternativos
 
-### FA-1: Modificación de Rol o Desactivación de Cuenta
-1. El Administrador selecciona un usuario existente y pulsa **"Editar"** o **"Desactivar Cuenta"**.
-2. El sistema aplica el cambio de rol o inhabilita el inicio de sesión del usuario de forma inmediata.
-3. Se genera un registro de auditoría con la justificación del cambio.
+### FA-1: Eliminar una cuenta
+1. El administrador selecciona **«Eliminar cuenta»**.
+2. El sistema aplica el procedimiento definido para la eliminación y el destino de los trabajos del usuario: **[por definir]** (Q10).
+3. La eliminación queda registrada en la auditoría (`RN-015`).
 
 ---
 
 ## 5. Flujos de Excepción
 
-### FE-1: Intento de Auto-Desactivación del Último Administrador
-- **Paso 1 (FA-1):** El Administrador intenta desactivar su propia cuenta o revocar su rol de Administrador cuando es el único administrador activo del sistema.
-- **Acción:** El sistema bloquea la acción informando: *"No es posible deshabilitar o despojar de rol al único administrador activo del sistema"*.
+### FE-1: Último Administrador Activo
+- **Paso 2:** El administrador intenta suspender, eliminar o quitar el perfil de administrador a la única cuenta de administrador activa (incluida la propia).
+- **Acción:** El sistema bloquea la acción e informa: *«No es posible deshabilitar o despojar de perfil al único administrador activo del sistema»*.
 
 ---
 
 ## 6. Postcondiciones
-- **Éxito:** La cuenta de usuario queda gestionada y sus permisos se aplican en la siguiente sesión o petición.
+- **Éxito:** La cuenta queda modificada y el cambio se aplica en la siguiente petición. Existe registro de auditoría.
 - **Fallo:** La cuenta no se modifica.
 
 ---
 
 ## 7. Trazabilidad
-- **Requisitos Relacionados:** `RF-012`, `RS-001`, `RS-003`.
-- **Entidades de Dominio:** `Usuario`, `Rol`, `RegistroAuditoria`.
+- **Requisitos Relacionados:** `RF-012`, `RF-025`, `RS-001`, `RS-003`, `RS-012`, `RN-015`.
+- **Entidades de Dominio:** `Usuario`, `RegistroAuditoria`, `SesionPersistente`.
 - **Contratos de Operación:** `OP-USU-001`.
 - **Criterios de Aceptación:**
-  1. Los roles no administradores no tienen visibilidad de la sección de administración de usuarios.
-  2. Todo cambio de rol queda auditado con indicación de autoría y momento.
+  1. Solo el perfil `ADMINISTRADOR` ve y accede a la sección de administración de usuarios.
+  2. Todo cambio de estado o de perfil queda auditado con autoría, momento y justificación.
+  3. No puede quedar el sistema sin un administrador activo.

@@ -74,6 +74,7 @@ actualizado: 2026-10-30
 - **Requisitos Relacionados:** `RF-011`, `RN-004`, `RS-003`.
 - **Entidades de Dominio:** `Siniestro`, `Informe`, `Hipotesis`, `RegistroAuditoria`.
 - **Contratos de Operación:** `OP-INF-001` (Generar Informe Técnico PDF).
+- **Relación con la exportación de croquis:** este caso de uso emite el informe técnico de un siniestro. La exportación de un croquis a PDF y PNG, disponible para cualquier usuario, es independiente (`CU-018`, `RF-023`). La identidad institucional del informe (Policía Local de Puerto Real) está pendiente de confirmación (Q1).
 - **Criterios de Aceptación:**
   1. El PDF exportado incluye ineludiblemente la leyenda de estimación orientativa.
   2. El croquis impreso mantiene legible la escala métrica y el norte geográfico.

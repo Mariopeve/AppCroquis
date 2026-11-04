@@ -1,6 +1,6 @@
 ---
 estado: borrador
-version: 1.0
+version: 1.1
 actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
@@ -61,7 +61,8 @@ flowchart TD
 | `evidencia` | `es.puertoreal.rvat.evidencia` | Huellas, restos, posiciones finales referenciadas a PR fijos. | `siniestro`, `interviniente`, `compartido`, `auditoria` |
 | `reconstruccion` | `es.puertoreal.rvat.reconstruccion` | Hipótesis alternativas, trayectorias en línea de tiempo, cálculos cinemáticos de velocidad. | `siniestro`, `escenario`, `interviniente`, `evidencia`, `compartido`, `auditoria` |
 | `informe` | `es.puertoreal.rvat.informe` | Ensamble, rasterizado del croquis y compilación de PDF institucional. | `siniestro`, `reconstruccion`, `compartido`, `auditoria` |
-| `usuario` | `es.puertoreal.rvat.usuario` | Autenticación, cuentas policiales y roles (RBAC). | `compartido`, `auditoria` |
+| `usuario` | `es.puertoreal.rvat.usuario` | Autenticación, autorregistro, verificación de correo, recuperación de contraseña, sesión persistente, cuentas y perfiles (sin cuenta, registrado, administrador). | `compartido`, `auditoria` |
+| `croquis` | `es.puertoreal.rvat.croquis` | Proyectos y croquis del usuario, guardado estructurado, exportación a PDF y PNG y administración de trabajos de cualquier usuario. Módulo nuevo (decisión 2026-11-04); su incorporación a `AGENTS.md` está pendiente. | `usuario` (solo servicios publicados), `compartido`, `auditoria` |
 | `auditoria` | `es.puertoreal.rvat.auditoria` | Registro inmutable de trazabilidad de acciones (`REQUIRES_NEW`). | `compartido` |
 | `ui` | `es.puertoreal.rvat.ui` | Vistas Vaadin Flow, layout general, componentes visuales compartidos. | Todos los servicios de aplicación públicos. |
 | `compartido` | `es.puertoreal.rvat.compartido` | Clases base, Value Objects genéricos, excepciones transversales de dominio. | Ninguna |
@@ -74,3 +75,6 @@ flowchart TD
 2. **Dominio Desacoplado:** Las entidades y reglas del dominio no dependen de clases web de Vaadin ni de frameworks externos de presentación.
 3. **Aislamiento del Lienzo 2D:** El editor de croquis cenital se encapsula como un componente cliente (JavaScript/Lit) que intercambia exclusivamente estructuras de datos JSON con el servidor, sin contener reglas de negocio.
 4. **Verificación Automática:** Las fronteras entre módulos se verifican en tiempo de compilación y prueba mediante **Spring Modulith** / **ArchUnit** (ver `ADR-0008`).
+5. **Acceso sin Cuenta por Defecto:** El editor y la exportación de croquis (`OP-CRO-003`) son accesibles sin autenticación. Guardar, consultar y gestionar trabajos exige sesión con cuenta `ACTIVA`. La autorización se comprueba en servidor en cada operación (`RS-010`) y no depende del estado de la interfaz. Ver `ADR-0012`.
+6. **Envío de Correo como Puerto de Salida:** La verificación de correo y la recuperación de contraseña usan un puerto de notificación por correo del módulo `usuario`. La tecnología de envío no está decidida (Q8) y requerirá un ADR propio.
+7. **Croquis sin Cuenta no Persistente:** El estado de un croquis de un usuario sin cuenta existe solo mientras dura su sesión. La mecánica para conservarlo al registrarse o iniciar sesión (`RF-019`) está pendiente (Q7).

@@ -28,8 +28,8 @@ actualizado: 2026-10-30
 | Parámetro | Tipo | Obligatorio | Restricciones / Reglas |
 |---|---|---|---|
 | `usuarioId` | `UUID` | Sí | Identificador del usuario que origina la acción. |
-| `nipPlaca` | `String` | Sí | Número de placa profesional. |
-| `tipoAccion` | `TipoAccionAuditoria` (Enum) | Sí | `CREAR_SINIESTRO`, `MODIFICAR_ESCENARIO`, `REGISTRAR_EVIDENCIA`, `GUARDAR_CROQUIS`, `CALCULAR_VELOCIDAD`, `EXPORTAR_PDF`, `CERRAR_SINIESTRO`, `INICIO_SESION`. |
+| `nombreUsuario` | `String` | Sí | Apodo del usuario actuante en el momento del evento. Sustituye a `nipPlaca`. |
+| `tipoAccion` | `TipoAccionAuditoria` (Enum) | Sí | `CREAR_SINIESTRO`, `MODIFICAR_ESCENARIO`, `REGISTRAR_EVIDENCIA`, `GUARDAR_CROQUIS`, `CALCULAR_VELOCIDAD`, `EXPORTAR_PDF`, `CERRAR_SINIESTRO`, `INICIO_SESION`, `REGISTRAR_CUENTA`, `VERIFICAR_CORREO`, `SOLICITAR_RECUPERACION`, `RESTABLECER_PASSWORD`, `GESTION_USUARIO`, `ELIMINAR_CROQUIS`, `GUARDAR_PROYECTO`, `ELIMINAR_PROYECTO`, `EXPORTAR_CROQUIS`, `ADMIN_MODIFICAR_TRABAJO`, `ADMIN_ELIMINAR_TRABAJO`. |
 | `entidadNombre` | `String` | Sí | Nombre de la entidad afectada (e.g. `Siniestro`, `Calculo`). |
 | `entidadId` | `UUID` | No | UUID del registro modificado. |
 | `detallesJson` | `String` | No | Parámetros clave o resumen del cambio en formato JSON estructurado. |
