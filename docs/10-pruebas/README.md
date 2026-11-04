@@ -12,7 +12,7 @@ responsable:
 | Unitarias | Dominio y cálculos físicos | JUnit 5, AssertJ |
 | Integración | Repositorios y migraciones sobre PostgreSQL real | Testcontainers, Flyway |
 | Servicios | Casos de uso con dependencias simuladas | Mockito |
-| UI | Flujos principales y editor | Por decidir (ADR-0010) |
+| UI | Flujos principales y editor | Playwright Java (ADR-0009) |
 | Aceptación | Casos de uso con agentes reales | Sesiones guiadas |
 
 ## Reglas

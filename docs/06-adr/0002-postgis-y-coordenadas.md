@@ -1,17 +1,18 @@
-# ADR-0002: Manejo de Geometría y Coordenadas Locales vs. PostGIS
+# ADR-0002: Modelo de Coordenadas y Persistencia Espacial
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-11-04
-- **Decisores:** Lead Software Architect
+- **Decisores:** Lead Software Architect, Responsable del Proyecto
 
 ## Contexto
-Los accidentes de tráfico se documentan mediante triangulación y acotación métrica local euclídea (metros respecto a bordillos o farolas). A nivel macro, el siniestro se sitúa en un punto geográfico municipal (ETRS89 / WGS84). Se debe decidir si usar tipos nativos geométricos de PostGIS o modelar coordenadas locales cartesianas en PostgreSQL estándar.
+Los accidentes de tráfico se documentan mediante triangulación y acotación métrica local euclídea (distancias en metros respecto a elementos fijos del terreno como bordillos, arquetas o farolas). A nivel macro, el siniestro se sitúa en un punto geográfico municipal (ETRS89 / WGS84). Se debe definir el sistema de coordenadas de trabajo y la estrategia de persistencia geométrica para el croquis cenital.
 
 ## Decisión
-1. **Escena y Croquis 2D:** Utilizar coordenadas métricas cartesianas locales ($X, Y$ en metros como `DECIMAL(7,2)`) almacenadas en PostgreSQL estándar. No requiere extensión PostGIS para la operativa local de croquis.
-2. **Ubicación Macro del Siniestro:** Almacenar latitud y longitud en campos decimales `DECIMAL(9,6)`.
-3. Se posterga la introducción obligatoria de PostGIS hasta que en fases futuras se requiera análisis geoespacial SIG municipal o mapa de calor de accidentalidad.
+1. **Sistema de Coordenadas:** Utilizar un sistema de coordenadas cartesianas locales $X, Y$ ortogonales en el plano, expresadas en **metros** con dos decimales (`DECIMAL(7,2)`).
+2. **Persistencia Estándar:** La persistencia espacial se realizará inicialmente mediante **PostgreSQL estándar**, almacenando las cotas métricas y geometrías de forma relacional y estructurada.
+3. **Sin PostGIS en Fase Inicial:** No se incorporará la extensión PostGIS en la fase inicial del proyecto, ya que la acotación y renderizado del croquis 2D se resuelven eficientemente mediante geometría euclídea plana.
+4. **Evolución Futura:** La arquitectura y el modelo de datos quedan desacoplados para permitir una posible incorporación futura de PostGIS si surgen necesidades de integración con el SIG municipal (Sistemas de Información Geográfica) o mapas de calor de accidentalidad que lo justifiquen.
 
 ## Consecuencias
-- Simplifica el entorno de base de datos en desarrollo y pruebas con Testcontainers (imagen estándar `postgres:16-alpine`).
-- Evita complejidad innecesaria de dependencias GIS en Fase 1.
+- **Positivas:** Máxima simplicidad en el entorno de desarrollo, integración continua y pruebas con Testcontainers (utilizando la imagen oficial `postgres:16-alpine` sin dependencias geoespaciales complejas).
+- **Flexibilidad:** El croquis 2D se recupera de manera determinista y estructurada sin acoplarse a tipos de datos propietarios o extensiones de base de datos no estrictamente necesarias.

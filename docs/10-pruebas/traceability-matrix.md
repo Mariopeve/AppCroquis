@@ -55,7 +55,7 @@ Este documento establece la trazabilidad bidireccional completa entre Requisitos
 
 | Requisito ID | Categoría | Criterio de Aceptación / Restricción | Procedimiento de Verificación / Prueba | Estado |
 |---|---|---|---|---|
-| **RNF-001** | Accesibilidad | WCAG 2.1 AA y operación completa por teclado | Auditoría automatizada Axe-core + TestBench UI | Completo |
+| **RNF-001** | Accesibilidad | WCAG 2.1 AA y operación completa por teclado | Playwright Java con axe-core integrado + Revisión manual | Completo |
 | **RNF-002** | Rendimiento Lienzo | Animación a $\ge 50$ FPS con 5 vehículos y 50 puntos | Benchmarking gráfico en navegador de referencia | Completo |
 | **RNF-003** | Localización | Español (`es-ES`), zona `Europe/Madrid`, unidades SI | Pruebas unitarias de formateo y UI | Completo |
 | **RNF-004** | Integridad Transaccional| Transacciones ACID en PostgreSQL, sin huérfanos | Testcontainers con rollback de integridad | Completo |
