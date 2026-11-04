@@ -30,6 +30,7 @@ Punto de entrada de la base de conocimiento del proyecto. Reglas de uso y manten
   - [[sesiones/2026-10-30-definicion-inicial|2026-10-30: Definición Inicial]]
   - [[sesiones/2026-11-04-diseno-arquitectura-especificacion|2026-11-04: Formalización de Arquitectura y Especificación Completa]]
   - [[sesiones/2026-11-04-auditoria-consistencia|2026-11-04: Auditoría de Consistencia Funcional y Arquitectónica]]
+  - [[sesiones/2026-11-04-cierre-auditoria-y-decisiones|2026-11-04: Cierre de Auditoría y Formalización de Decisiones de Diseño]]
 - [[ideas/README|Ideas y Propuestas]]: Propuestas de evolución (3D, drones, SIG).
 - [[referencias/README|Referencias]]: Bibliografía técnica (DGT, Centro Zaragoza, Cesvimap).
 
