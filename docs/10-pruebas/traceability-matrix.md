@@ -28,7 +28,7 @@ Este documento establece la trazabilidad bidireccional completa entre Requisitos
 | **RF-009** | Gestión de Hipótesis Técnicas Múltiples | CU-007 | `OP-REC-001` | `reconstruccion` | Completo (Pendiente de Aprobación cliente) |
 | **RF-010** | Cálculo Cinemático Orientativo de Velocidad | CU-008 | `OP-REC-003` | `reconstruccion` | Completo (Pendiente de Aprobación cliente) |
 | **RF-011** | Generación y Exportación de Informe PDF | CU-009 | `OP-INF-001` | `informe` | Completo (Pendiente de Aprobación cliente) |
-| **RF-012** | Control de Accesos y Gestión de Usuarios | CU-010 | `OP-USU-001` | `usuario` | Inconsistente (Falta archivo individual OP-USU-001) |
+| **RF-012** | Control de Accesos y Gestión de Usuarios | CU-010 | `OP-USU-001` | `usuario` | Completo (Pendiente de Aprobación cliente) |
 | **RF-013** | Registro Inmutable de Auditoría | CU-011 | `OP-AUD-001` | `auditoria` | Completo (Pendiente de Aprobación cliente) |
 
 ---
@@ -74,6 +74,7 @@ Este documento establece la trazabilidad bidireccional completa entre Requisitos
 
 ## 4. Resumen Estadístico de Trazabilidad
 - **Requisitos Funcionales cubiertos con Caso de Uso:** 13/13 (100%).
-- **Requisitos Funcionales cubiertos con Contrato formal:** 12/13 (92.3% — Falta archivo físico de `OP-USU-001`).
+- **Requisitos Funcionales cubiertos con Contrato formal:** 13/13 (100% — `OP-USU-001` formalizado).
 - **Casos de Uso cubiertos en Modelo de Datos:** 11/11 (100%).
 - **Flujos críticos cubiertos con Diagrama de Secuencia:** 6/6 (100%).
+- **Requisitos No Funcionales y de Seguridad con procedimiento de verificación:** 14/14 (100%).
