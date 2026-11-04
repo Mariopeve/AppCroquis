@@ -1,44 +1,30 @@
-# ADR-0011: Modelado Geométrico de Huellas y Evidencias Complejas
+# ADR-0011: Modelado de Geometrías Complejas Mediante Vértices
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-11-04
-- **Decisores:** Lead Software Architect (Pendiente de Aprobación por el Responsable del Proyecto)
+- **Decisores:** Lead Software Architect, Responsable del Proyecto
 
 ## Contexto
-En la investigación de siniestros viales existen evidencias físicas lineales simples (e.g. huella de frenada recta en un carril) y evidencias geométricas complejas (e.g. huellas de derrape o derribo en arco de curva, surcos sinuosos de llanta metálica sobre asfalto, polígonos de dispersión de restos y manchas irregulares de hidrocarburos).
+En la investigación de siniestros viales se recogen evidencias lineales simples (e.g. huella de frenada recta en un tramo plano) y evidencias geométricas complejas (e.g. huellas de derrape o derribo en curva, surcos sinuosos de llanta metálica sobre asfalto, manchas irregulares de fluidos o polígonos de dispersión de restos). El sistema debe representar fielmente la forma espacial de estas marcas y acotarlas respecto a puntos de referencia fijos (`PR`).
 
-El modelo actual en `diccionario-datos.md` contempla `distancia_x_m`, `distancia_y_m`, `longitud_m` y `anchura_m` a nivel de la tabla `EVIDENCIA`. Aunque esto resuelve de forma óptima el 80% de los casos rectilíneos ordinarios, introduce una limitación al intentar dibujar con precisión croquística una trayectoria de huella curvada o una zona de impacto poligonal.
-
-## Alternativas Evaluadas
-
-1. **Alternativa A: Modelo Básico Simplificado (Mantener Fase 1 actual)**
-   - La evidencia solo guarda cotas de origen ($X_0, Y_0$) y longitud total rectificada.
-   - *Pros:* Simplicidad absoluta en tablas relacionales y persistencia.
-   - *Contras:* El lienzo no puede dibujar la curvatura real tomada por los agentes en el terreno; obliga a descomponer manualmente una huella en varias evidencias independientes.
-
-2. **Alternativa B: Extensión Relacional mediante Sub-colección de Vértices (`PUNTO_EVIDENCIA`) [Recomendada]**
-   - La entidad `EVIDENCIA` mantiene sus metadatos, tipología, clasificación y vínculo al punto de referencia fijo (`PR`).
-   - Se incorpora la entidad débil / tabla hija `PUNTO_EVIDENCIA` con cardinalidad `1:N`:
-     - `id` (UUID PK)
-     - `evidencia_id` (UUID FK hacia `EVIDENCIA`)
-     - `orden_secuencia` (INT $\ge 0$)
-     - `cota_x_m` (DECIMAL(7,2), metros)
-     - `cota_y_m` (DECIMAL(7,2), metros)
-   - La **longitud total** de la huella pasa a ser un **valor derivado** calculado automáticamente mediante la suma euclídea de las distancias entre vértices consecutivos:
-     $$d_{\text{total}} = \sum_{i=1}^{n-1} \sqrt{(x_{i+1} - x_i)^2 + (y_{i+1} - y_i)^2}$$
-     pudiendo sobrescribirse manualmente si el atestado policial midió la cuerda con cinta métrica flexible sobre el pavimento.
-   - *Pros:* Máxima fidelidad y precisión métrica en el croquis 2D. Modelo idéntico y consistente con el diseño ya aprobado para `PUNTO_TRAYECTORIA`.
-   - *Contras:* Mayor número de inserciones en base de datos para huellas muy densas (mitigado al usar pocos puntos de quiebre en campo, típicamente 3 a 8 puntos).
-
-3. **Alternativa C: Geometrías WKT / GeoJSON en campo JSONB o PostGIS**
-   - Almacenar la huella como un `LineString` o `Polygon` en una columna nativa.
-   - *Pros:* Soporta cualquier geometría GIS.
-   - *Contras:* Acopla la persistencia a tipos GIS o cadenas no normalizadas, contradiciendo `ADR-0002` que prioriza datos relacionales estándar en Fase 1.
-
-## Decisión Propuesta
-Adoptar la **Alternativa B (Sub-colección ordenada de vértices `PUNTO_EVIDENCIA`)** como diseño objetivo para la formalización del modelo de datos de evidencias complejas, dejando la decisión en estado `Propuesta` a la espera de la validación del Responsable del Proyecto.
+## Decisión
+1. **Entidad Principal y Colección de Vértices:** Las evidencias geométricas complejas se representarán mediante la entidad principal `EVIDENCIA` vinculada a una colección ordenada de vértices asociados.
+2. **Tabla Hija `PUNTO_EVIDENCIA`:** Los vértices se almacenarán en la tabla hija `PUNTO_EVIDENCIA` con relación `1:N`:
+   - `id` (UUID PK).
+   - `evidencia_id` (UUID FK hacia `EVIDENCIA`).
+   - `orden_secuencia` (INT $\ge 0$, explícitamente persistido).
+   - `cota_x_m` (DECIMAL(7,2), metros respecto al origen/PR).
+   - `cota_y_m` (DECIMAL(7,2), metros respecto al origen/PR).
+3. **Reconstrucción Geométrica:** La geometría se reconstruirá en el lienzo cenital 2D uniendo la secuencia ordenada de vértices mediante segmentos métricos.
+4. **Cálculo de Longitud Geométrica Derivada:** La longitud geométrica se calculará automáticamente mediante la suma euclídea de los segmentos consecutivos:
+   $$d_{\text{calculada}} = \sum_{i=1}^{n-1} \sqrt{(x_{i+1} - x_i)^2 + (y_{i+1} - y_i)^2}$$
+5. **Diferenciación Estricta entre Longitud Medida y Longitud Calculada:**
+   - **Longitud Medida Manualmente:** Si los agentes midieron la longitud in situ con cinta métrica flexible (e.g. sobre el desarrollo curvo del asfalto) y consta en el atestado físico, este valor se conservará en un campo específico (`longitud_medida_manual_m`).
+   - **Longitud Geométrica Calculada:** Se mantendrá como valor derivado del polígono de vértices (`longitud_geometrica_m`).
+   - **Fuente y Naturaleza del Dato:** Quedará siempre documentado si el dato procede de medición directa de campo o de cálculo derivado.
+   - **Invariante:** Está terminantemente prohibido sobrescribir una medición manual con un cálculo geométrico o presentar ambos valores como si fueran idénticos o equivalentes.
 
 ## Consecuencias
-- Mantiene la coherencia arquitectónica con el subsistema de trayectorias (`TRAYECTORIA` $\rightarrow$ `PUNTO_TRAYECTORIA`).
-- El cálculo cinemático de velocidad por frenada (`OP-REC-003`) continuará consumiendo la `longitud_m` derivada directamente de la suma de tramos o de la medición directa.
-- No se altera el esquema físico hasta la aprobación del cliente y el inicio de la fase de implementación.
+- **Precisión Croquística:** El croquis cenital reproduce fielmente huellas curvas y dispersiones sin aproximaciones groseras.
+- **Rigor Pericial:** Se preserva la verdad material recogida por la Policía Local en el lugar del suceso, distinguiendo claramente el hecho empírico medido del valor geométrico interpolado.
+- **Consistencia Arquitectónica:** Sigue el mismo patrón estructurado ya validado para la serie temporal de `TRAYECTORIA` y `PUNTO_TRAYECTORIA`.
