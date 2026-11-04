@@ -1,25 +1,30 @@
 ---
 id: OP-USU-001
-nombre: Gestionar Usuarios y Asignación de Roles
+nombre: Gestionar Usuarios y Permisos
 modulo: es.puertoreal.rvat.usuario
 caso_de_uso: CU-010
 estado: borrador
-version: 1.0
+version: 2.0
 actualizado: 2026-11-04
 ---
 
-# OP-USU-001: Gestionar Usuarios y Asignación de Roles
+# OP-USU-001: Gestionar Usuarios y Permisos
+
+> [!NOTE]
+> Versión 2.0. Sustituye a la versión 1.0 (alta de usuarios policiales por el administrador con NIP/placa y correo `@puertoreal.es`). El alta de cuentas es ahora autorregistro (`OP-USU-002`).
 
 ## 1. Identificación y Propósito
 - **Identificador:** OP-USU-001
-- **Nombre:** Gestionar Usuarios y Asignación de Roles
-- **Propósito:** Permitir al Administrador dar de alta usuarios policiales, actualizar su número de identificación profesional (NIP/Placa), modificar roles operativos (`AGENTE`, `INSTRUCTOR`, `ADMINISTRADOR`) y habilitar o inhabilitar cuentas conforme al principio de menor privilegio (`RS-001`).
-- **Caso de Uso:** CU-010 (Gestionar Usuarios y Asignación de Roles).
+- **Nombre:** Gestionar Usuarios y Permisos
+- **Propósito:** Permitir al administrador consultar las cuentas, suspenderlas o reactivarlas, cambiar su perfil y eliminarlas.
+- **Caso de Uso:** CU-010.
 - **Módulo Responsable:** `es.puertoreal.rvat.usuario`.
 - **Firma de Servicio Prevista:**
   ```java
-  public UsuarioDTO registrarOUsuario(RegistrarUsuarioComando comando, UsuarioAutenticado administrador);
-  public UsuarioDTO cambiarEstadoCuenta(UUID usuarioId, boolean activo, UsuarioAutenticado administrador);
+  public Page<UsuarioDTO> listarUsuarios(FiltroUsuarios filtro, UsuarioAutenticado administrador);
+  public UsuarioDTO cambiarEstadoCuenta(UUID usuarioId, EstadoCuenta nuevoEstado, String justificacion, UsuarioAutenticado administrador);
+  public UsuarioDTO cambiarRol(UUID usuarioId, RolUsuario nuevoRol, String justificacion, UsuarioAutenticado administrador);
+  public void eliminarCuenta(UUID usuarioId, String justificacion, UsuarioAutenticado administrador);
   ```
 
 ---
@@ -28,40 +33,38 @@ actualizado: 2026-11-04
 
 | Parámetro | Tipo | Obligatorio | Restricciones / Reglas |
 |---|---|---|---|
-| `usuarioId` | `UUID` | No | Opcional (presente solo en modificación; ausente en alta). |
-| `nombreUsuario` | `String` | Sí | No vacío, alfanumérico entre 3 y 50 caracteres, sin espacios. Único global. |
-| `nipPlaca` | `String` | Sí | Número de placa profesional policial, entre 3 y 20 caracteres. Único global. |
-| `email` | `String` | Sí | Correo corporativo institucional `@puertoreal.es`. |
-| `rol` | `RolUsuario` (Enum) | Sí | Valores permitidos: `AGENTE`, `INSTRUCTOR`, `ADMINISTRADOR`. |
-| `activo` | `Boolean` | Sí | Por defecto `true`. |
-| `passwordProvisional`| `String` | Condicional | Obligatorio en alta si no se usa enlace temporal (mínimo 12 caracteres, mayúsculas, minúsculas, dígitos y símbolos). |
+| `usuarioId` | `UUID` | Sí | Cuenta existente. |
+| `filtro` | `FiltroUsuarios` | No | Búsqueda por apodo o correo, estado y perfil. |
+| `nuevoEstado` | `EstadoCuenta` (Enum) | Sí (en cambio de estado) | `ACTIVA`, `SUSPENDIDA`. Una cuenta `PENDIENTE_VERIFICACION` solo pasa a `ACTIVA` por verificación (`OP-USU-003`). |
+| `nuevoRol` | `RolUsuario` (Enum) | Sí (en cambio de rol) | `REGISTRADO`, `ADMINISTRADOR`. |
+| `justificacion` | `String` | Sí (en modificaciones) | Texto breve, no vacío. |
 
 ---
 
 ## 3. Precondiciones y Validaciones
-- **Precondiciones:**
-  1. El usuario que ejecuta la operación debe estar autenticado y disponer estrictamente del rol `ADMINISTRADOR`.
+- **Precondiciones:** El invocador está autenticado con perfil `ADMINISTRADOR`.
 - **Validaciones de Negocio:**
-  1. `nombreUsuario` y `nipPlaca` no deben existir previamente en la base de datos (salvo que correspondan al mismo `usuarioId` en actualización).
-  2. **Regla de Protección de Último Administrador:** No es posible desactivar ni despojar del rol `ADMINISTRADOR` al único administrador activo en el sistema.
+  1. **Protección del último administrador:** no se puede suspender, eliminar ni quitar el perfil de administrador a la única cuenta de administrador activa (incluida la propia).
+  2. La eliminación de cuenta y el destino de los trabajos del usuario siguen el procedimiento **[por definir]** (Q10, `RN-015`).
 
 ---
 
 ## 4. Resultado Esperado
-- Objeto inmutable `UsuarioDTO` con: `id`, `nombreUsuario`, `nipPlaca`, `email`, `rol`, `activo`, `ultimoAcceso`. La contraseña nunca se retorna en el DTO.
+- `UsuarioDTO` con: `id`, `nombreUsuario`, `email`, `rol`, `estadoCuenta`, `creadoEn`, `ultimoAcceso`. La contraseña y los hashes nunca se devuelven.
 
 ---
 
 ## 5. Errores de Negocio Posibles
-- `AccesoDenegadoException`: Si el usuario invocador no es `ADMINISTRADOR`.
-- `NombreUsuarioDuplicadoException`: Si el login ya está en uso.
-- `NipPlacaDuplicadoException`: Si la placa policial ya pertenece a otro usuario.
-- `UltimoAdministradorBloqueadoException`: Al intentar revocar o desactivar al único admin.
+- `AccesoDenegadoException`: el invocador no es `ADMINISTRADOR`.
+- `UsuarioNoEncontradoException`.
+- `UltimoAdministradorBloqueadoException`.
+- `JustificacionObligatoriaException`.
 
 ---
 
 ## 6. Autorización, Transacción y Auditoría
-- **Roles Autorizados:** Exclusivamente `ADMINISTRADOR`.
-- **Límites Transaccionales:** `@Transactional(rollbackFor = Exception.class)`.
-- **Entidades Afectadas:** `USUARIO` (INSERT / UPDATE).
-- **Requisitos de Auditoría:** Invoca a `OP-AUD-001` con acción `GESTION_USUARIO`, registrando el usuario modificado, rol asignado y el administrador actuante.
+- **Perfiles autorizados:** exclusivamente `ADMINISTRADOR`.
+- **Límites transaccionales:** `@Transactional(rollbackFor = Exception.class)`.
+- **Efectos secundarios:** Al suspender o eliminar, se revocan las sesiones persistentes del usuario.
+- **Entidades afectadas:** `USUARIO`, `SESION_PERSISTENTE`.
+- **Auditoría:** Invoca a `OP-AUD-001` con `GESTION_USUARIO`, registrando la cuenta afectada, el cambio y la justificación (`RS-012`).

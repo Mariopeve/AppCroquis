@@ -28,8 +28,8 @@ actualizado: 2026-10-30
 | Parámetro | Tipo | Obligatorio | Restricciones / Reglas |
 |---|---|---|---|
 | `siniestroId` | `UUID` | Sí | Siniestro existente y no cerrado. |
-| `tipoVia` | `TipoVia` (Enum) | Sí | `URBANA`, `TRAVESIA`, `INTERURBANA`, `GLORIETA`. |
-| `configuracionTraza` | `ConfiguracionTraza` (Enum) | Sí | `RECTA`, `CURVA`, `INTERSECCION_T`, `CRUCE_4_VIAS`. |
+| `tipoVia` | `TipoVia` (Enum) | No | `URBANA`, `TRAVESIA`, `INTERURBANA`, `GLORIETA`. Opcional (decisión 2026-11-04). |
+| `configuracionTraza` | `ConfiguracionTraza` (Enum) | Sí | `RECTA`, `CURVA`, `INTERSECCION_T`, `CRUCE_4_VIAS`, `ROTONDA`, `INCORPORACION`. |
 | `anchuraCalzadaMetros` | `BigDecimal` | Sí | $> 0.0$ y $\le 100.0$, 2 decimales. |
 | `numeroCarriles` | `Integer` | Sí | $\ge 1$ y $\le 12$. |
 | `estadoFirme` | `EstadoFirme` (Enum) | Sí | `SECO`, `HUMEDO`, `MOJADO`, `ENCHARCADO`, `HIELO_NIEVE`, `GRAVILLA`. |

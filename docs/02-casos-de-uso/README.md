@@ -1,33 +1,31 @@
 ---
 estado: borrador
-version: 1.0
-actualizado: 2026-10-30
+version: 2.0
+actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
-# 02 — Catálogo y Modelo General de Casos de Uso de RVAT
+# 02 — Catálogo y Modelo General de Casos de Uso
 
-Este directorio contiene la especificación formal del modelo de casos de uso de RVAT. Cada caso de uso describe de manera precisa la interacción entre los actores policiales y el sistema, delimitando flujos principales, alternativas, excepciones, pre/postcondiciones y trazabilidad con requisitos y contratos de operación.
+Este directorio contiene la especificación formal de los casos de uso. Cada caso de uso describe la interacción entre los actores y el sistema, delimitando flujos principales, alternativos, excepciones, pre/postcondiciones y trazabilidad con requisitos y contratos de operación.
 
 ---
 
 ## 1. Actores del Sistema
 
-```mermaid
-flowchart LR
-    classDef actorStyle fill:#0B2545,stroke:#13315C,stroke-width:2px,color:#FFFFFF;
-    classDef ucStyle fill:#FFFFFF,stroke:#0B2545,stroke-width:1.5px,color:#1B1F23;
+> [!NOTE]
+> Versión 2.0 (2026-11-04). La aplicación es de acceso abierto y distingue tres perfiles de acceso (`RF-012`). Los casos de uso CU-001 a CU-009 (reconstrucción de siniestros) conservan los actores funcionales **Agente** e **Instructor**. Su correspondencia con el perfil Usuario registrado está pendiente de decisión (Q4).
 
-    Agente["👤 Agente de Atestados\n(Toma de datos)"]:::actorStyle
-    Instructor["👤 Instructor / Responsable\n(Análisis y reconstrucción)"]:::actorStyle
-    Admin["👤 Administrador del Sistema\n(TI y Auditoría)"]:::actorStyle
+### 1.1 Perfiles de acceso
 
-    Agente --> Instructor
-```
+1. **Usuario sin cuenta:** perfil por defecto. Accede directamente al editor, crea croquis individuales y los exporta a PDF y PNG, pero no puede guardarlos. Puede iniciar sesión o crear una cuenta en cualquier momento.
+2. **Usuario registrado:** cuenta con correo verificado. Gestiona su cuenta, crea, guarda y edita proyectos y croquis individuales y los consulta desde otros dispositivos. Solo accede a sus propios trabajos.
+3. **Administrador:** control global. Gestiona todas las cuentas, permisos, proyectos y croquis, con trazabilidad (inicialmente, el propietario del producto).
 
-1. **Agente de Atestados / Tráfico:** Usuario operativo que interviene en el lugar del siniestro o recopila las diligencias preliminares. Da de alta expedientes, introduce datos de escenario, vehículos, personas y evidencias métricas.
-2. **Instructor / Responsable de Equipo:** Especialista policial encargado de la investigación en profundidad. Realiza la reconstrucción cenital, define trayectorias y secuencias temporales, evalúa hipótesis, ejecuta cálculos cinemáticos, cierra el expediente y exporta el informe técnico final. Hereda todos los privilegios del Agente.
-3. **Administrador del Sistema:** Personal técnico responsable de la configuración institucional, gestión de usuarios, asignación de roles y supervisión de la auditoría de seguridad del sistema.
+### 1.2 Actores funcionales del módulo de reconstrucción (CU-001 a CU-009)
+
+1. **Agente de Atestados / Tráfico:** da de alta expedientes e introduce datos de escenario, intervinientes y evidencias.
+2. **Instructor / Responsable de Equipo:** realiza la reconstrucción cenital, define trayectorias, evalúa hipótesis, ejecuta cálculos, cierra el expediente y exporta el informe técnico. Hereda los privilegios del Agente.
 
 ---
 
@@ -39,47 +37,46 @@ flowchart TB
     classDef ucStyle fill:#FFFFFF,stroke:#0B2545,stroke-width:1.5px,color:#1B1F23;
     classDef auditStyle fill:#F4F6F8,stroke:#B7791F,stroke-width:1.5px,stroke-dasharray: 5 5,color:#1B1F23;
 
-    Agente(["👤 Agente"]):::actorStyle
-    Instructor(["👤 Instructor"]):::actorStyle
-    Admin(["👤 Administrador"]):::actorStyle
+    Anonimo(["Usuario sin cuenta"]):::actorStyle
+    Registrado(["Usuario registrado"]):::actorStyle
+    Admin(["Administrador"]):::actorStyle
 
-    subgraph RVAT["Sistema de Reconstrucción Visual de Accidentes de Tráfico"]
-        CU001(["CU-001: Gestionar Siniestro"]):::ucStyle
-        CU002(["CU-002: Registrar Escenario"]):::ucStyle
-        CU003(["CU-003: Registrar Intervinientes"]):::ucStyle
-        CU004(["CU-004: Registrar Evidencias y Cotas"]):::ucStyle
-        CU005(["CU-005: Dibujar Escena Cenital 2D"]):::ucStyle
-        CU006(["CU-006: Definir y Reproducir Secuencia Temporal"]):::ucStyle
-        CU007(["CU-007: Gestionar y Comparar Hipótesis"]):::ucStyle
-        CU008(["CU-008: Calcular Velocidad Orientativa"]):::ucStyle
-        CU009(["CU-009: Exportar Informe Técnico PDF"]):::ucStyle
-        CU010(["CU-010: Gestionar Usuarios y Roles"]):::ucStyle
+    subgraph Acceso["Acceso, cuentas y croquis"]
+        CU012(["CU-012: Acceder al Editor sin Cuenta"]):::ucStyle
+        CU013(["CU-013: Registrar Cuenta y Verificar Correo"]):::ucStyle
+        CU014(["CU-014: Iniciar Sesión"]):::ucStyle
+        CU015(["CU-015: Recuperar Contraseña"]):::ucStyle
+        CU016(["CU-016: Guardar y Gestionar Croquis y Proyectos"]):::ucStyle
+        CU017(["CU-017: Gestionar la Cuenta Propia"]):::ucStyle
+        CU018(["CU-018: Exportar Croquis a PDF y PNG"]):::ucStyle
+        CU010(["CU-010: Gestionar Usuarios y Permisos"]):::ucStyle
+        CU019(["CU-019: Administrar Trabajos de Usuarios"]):::ucStyle
         CU011(["CU-011: Consultar Auditoría"]):::ucStyle
-
-        Auditoria(["«include»\nRegistro de Auditoría"]):::auditStyle
+        Auditoria(["include: Registro de Auditoría"]):::auditStyle
     end
 
-    Agente --> CU001
-    Agente --> CU002
-    Agente --> CU003
-    Agente --> CU004
+    subgraph Reconstruccion["Reconstrucción de siniestros (actores Agente e Instructor)"]
+        CU001(["CU-001 a CU-009"]):::ucStyle
+    end
 
-    Instructor --> CU005
-    Instructor --> CU006
-    Instructor --> CU007
-    Instructor --> CU008
-    Instructor --> CU009
-    Instructor -.-> CU001
-
+    Anonimo --> CU012
+    Anonimo --> CU013
+    Anonimo --> CU014
+    Anonimo --> CU018
+    Registrado --> CU014
+    Registrado --> CU015
+    Registrado --> CU016
+    Registrado --> CU017
+    Registrado --> CU018
+    Registrado -.-> CU001
     Admin --> CU010
+    Admin --> CU019
     Admin --> CU011
 
-    CU001 -.-> Auditoria
-    CU005 -.-> Auditoria
-    CU007 -.-> Auditoria
-    CU008 -.-> Auditoria
-    CU009 -.-> Auditoria
+    CU014 -.-> Auditoria
+    CU016 -.-> Auditoria
     CU010 -.-> Auditoria
+    CU019 -.-> Auditoria
 ```
 
 ---
@@ -97,5 +94,13 @@ flowchart TB
 | **CU-007** | Gestionar y Comparar Hipótesis de Reconstrucción | Instructor | RF-009 | `OP-REC-001` | [CU-007-gestionar-comparar-hipotesis.md](CU-007-gestionar-comparar-hipotesis.md) |
 | **CU-008** | Calcular Velocidad Orientativa por Huella | Instructor | RF-010 | `OP-REC-003` | [CU-008-calcular-velocidad-orientativa.md](CU-008-calcular-velocidad-orientativa.md) |
 | **CU-009** | Exportar Informe Técnico en PDF | Instructor | RF-011 | `OP-INF-001` | [CU-009-exportar-informe-pdf.md](CU-009-exportar-informe-pdf.md) |
-| **CU-010** | Gestionar Usuarios y Asignación de Roles | Administrador | RF-012 | `OP-USU-001` | [CU-010-gestionar-usuarios-roles.md](CU-010-gestionar-usuarios-roles.md) |
+| **CU-010** | Gestionar Usuarios y Permisos | Administrador | RF-012, RF-025 | `OP-USU-001` | [CU-010-gestionar-usuarios-roles.md](CU-010-gestionar-usuarios-roles.md) |
 | **CU-011** | Consultar Trazabilidad y Registro de Auditoría | Administrador | RF-013 | `OP-AUD-001` | [CU-011-consultar-auditoria.md](CU-011-consultar-auditoria.md) |
+| **CU-012** | Acceder al Editor sin Cuenta | Usuario sin cuenta | RF-014, RF-022 | `OP-CRO-003` | [CU-012-acceder-editor-sin-cuenta.md](CU-012-acceder-editor-sin-cuenta.md) |
+| **CU-013** | Registrar Cuenta y Verificar Correo | Usuario sin cuenta | RF-015, RF-016 | `OP-USU-002`, `OP-USU-003` | [CU-013-registrar-cuenta-verificar-correo.md](CU-013-registrar-cuenta-verificar-correo.md) |
+| **CU-014** | Iniciar Sesión y Mantener la Sesión | Usuario registrado | RF-017 | `OP-USU-006` | [CU-014-iniciar-sesion.md](CU-014-iniciar-sesion.md) |
+| **CU-015** | Recuperar Contraseña | Usuario registrado | RF-018 | `OP-USU-004` | [CU-015-recuperar-contrasena.md](CU-015-recuperar-contrasena.md) |
+| **CU-016** | Guardar y Gestionar Croquis y Proyectos Propios | Usuario registrado | RF-019, RF-020, RF-021 | `OP-CRO-001`, `OP-CRO-002` | [CU-016-gestionar-croquis-proyectos.md](CU-016-gestionar-croquis-proyectos.md) |
+| **CU-017** | Gestionar la Cuenta Propia | Usuario registrado | RF-024 | `OP-USU-005` | [CU-017-gestionar-cuenta-propia.md](CU-017-gestionar-cuenta-propia.md) |
+| **CU-018** | Exportar Croquis a PDF y PNG | Usuario sin cuenta o registrado | RF-023 | `OP-CRO-003` | [CU-018-exportar-croquis.md](CU-018-exportar-croquis.md) |
+| **CU-019** | Administrar Proyectos y Croquis de Cualquier Usuario | Administrador | RF-025 | `OP-CRO-004` | [CU-019-administrar-trabajos-usuarios.md](CU-019-administrar-trabajos-usuarios.md) |

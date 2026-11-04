@@ -30,7 +30,7 @@ actualizado: 2026-10-30
 
 ## 3. Flujo Principal de Éxito
 1. El Agente visualiza el formulario estructurado del escenario con las siguientes secciones:
-   - **Geometría y Calzada:** Tipo de vía (urbana, travesía, interurbana), configuración (recta a nivel, curva con radio, rasante, intersección en T, cruce semaforizado, glorieta), número de carriles, anchura total de la calzada (m), anchura de arcenes/aceras (m).
+   - **Geometría y Calzada:** Geometría libre de la vía (recta a nivel, curva con radio, rasante, intersección en T, cruce, cruce semaforizado, rotonda o glorieta, incorporación); la clasificación por tipo de vía (urbana, travesía, interurbana) es opcional y no se exige (decisión 2026-11-04), número de carriles, anchura total de la calzada (m), anchura de arcenes/aceras (m).
    - **Firme y Pavimento:** Tipo de superficie (asfalto, hormigón, adoquín), estado del firme (seco, húmedo, mojado, encharcado, presencia de gravilla o aceite).
    - **Señalización:** Velocidad máxima permitida por señal o genérica (km/h), señalización horizontal (marcas viales, pasos de peatones), vertical (Stop, Ceda el paso, semáforos y su fase activa si se conoce).
    - **Condiciones Ambientales:** Meteorología (despejado, lluvia débil, lluvia intensa, niebla, granizo), iluminación (plena luz diurna, crepúsculo, noche con alumbrado artificial encendido, noche sin alumbrado), visibilidad (buena, reducida, nula).

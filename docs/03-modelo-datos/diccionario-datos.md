@@ -1,7 +1,7 @@
 ---
 estado: borrador
-version: 1.0
-actualizado: 2026-10-30
+version: 1.1
+actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
@@ -35,8 +35,8 @@ Este documento define la especificación técnica de cada entidad y atributo del
 |---|---|---|---|---|---|
 | `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
 | `siniestro_id` | `UUID` | No | — | FK `SINIESTRO(id)` (1:1) | Referencia al siniestro. |
-| `tipo_via` | `VARCHAR(30)` | No | — | `URBANA`, `TRAVESIA`, `INTERURBANA`, `GLORIETA` | Clasificación normativa de la vía. |
-| `configuracion_traza`| `VARCHAR(30)` | No | — | `RECTA`, `CURVA`, `INTERSECCION_T`, `CRUCE_4_VIAS` | Geometría básica del tramo. |
+| `tipo_via` | `VARCHAR(30)` | Sí | — | `URBANA`, `TRAVESIA`, `INTERURBANA`, `GLORIETA` | Clasificación de la vía. Opcional: no se exige clasificar el tipo de vía (decisión 2026-11-04). |
+| `configuracion_traza`| `VARCHAR(30)` | No | — | `RECTA`, `CURVA`, `INTERSECCION_T`, `CRUCE_4_VIAS`, `ROTONDA`, `INCORPORACION` | Geometría básica del tramo. La geometría real se dibuja libremente en el lienzo. |
 | `anchura_calzada_m` | `DECIMAL(5,2)` | No | Metros | $> 0.0$ y $\le 60.0$ | Anchura total pavimentada para circulación. |
 | `numero_carriles` | `INT` | No | — | $\ge 1$ y $\le 12$ | Total de carriles habilitados. |
 | `estado_firme` | `VARCHAR(30)` | No | — | `SECO`, `HUMEDO`, `MOJADO`, `ENCHARCADO`, `HIELO_NIEVE`, `GRAVILLA` | Estado del pavimento en el momento del suceso. |
@@ -174,9 +174,89 @@ Este documento define la especificación técnica de cada entidad y atributo del
 | `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
 | `momento_utc` | `TIMESTAMPTZ` | No | UTC | `= now()` | Marca temporal inmutable del suceso. |
 | `usuario_id` | `UUID` | No | — | FK `USUARIO(id)` | Usuario actuante. |
-| `nip_placa` | `VARCHAR(20)` | No | — | Texto | Placa profesional. |
+| `nombre_usuario` | `VARCHAR(50)` | No | — | Texto | Apodo del usuario actuante en el momento del evento (copia inmutable). Sustituye a `nip_placa`, que ya no existe para todos los usuarios. |
 | `tipo_accion` | `VARCHAR(40)` | No | — | `CREAR_SINIESTRO`, `MODIFICAR_ESCENARIO`, `CALCULAR_VELOCIDAD`, etc. | Clasificación del evento (`RS-003`). |
 | `entidad_nombre` | `VARCHAR(50)` | No | — | e.g. `Siniestro`, `Calculo` | Tabla afectada. |
 | `entidad_id` | `UUID` | Sí | — | UUID | Identificador del registro modificado. |
 | `detalles_json` | `TEXT` | Sí | — | JSON válido | Parámetros o estado anterior/posterior. |
 | `direccion_ip` | `VARCHAR(45)` | No | — | IPv4 o IPv6 | Dirección IP de origen. |
+
+---
+
+## 11. Entidad `USUARIO`
+
+Sustituye a la definición anterior (con `nip_placa`, correo institucional y roles Agente/Instructor/Administrador). El registro es abierto (`RF-015`).
+
+| Atributo | Tipo Lógico | Nulo | Unidad | Valores Permitidos / Restricciones | Descripción |
+|---|---|---|---|---|---|
+| `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
+| `nombre_usuario` | `VARCHAR(50)` | No | — | Único (`RN-010`). Formato y sensibilidad a mayúsculas **[por definir]** | Apodo. Sirve para iniciar sesión (`RF-017`). |
+| `email` | `VARCHAR(254)` | No | — | Formato de correo válido. Único (`RN-010`) | Correo asociado a la cuenta. Sirve para iniciar sesión y recibir enlaces. |
+| `password_hash` | `VARCHAR(100)` | No | — | Hash BCrypt (`RS-007`) | Credencial. Nunca se devuelve ni se registra. |
+| `rol` | `VARCHAR(20)` | No | — | `REGISTRADO`, `ADMINISTRADOR` | Perfil de la cuenta. El perfil sin cuenta no tiene registro. Subroles Agente/Instructor: pendiente (Q4). |
+| `estado_cuenta` | `VARCHAR(25)` | No | — | `PENDIENTE_VERIFICACION`, `ACTIVA`, `SUSPENDIDA` | Estado de la cuenta (`RN-009`). |
+| `correo_verificado_en` | `TIMESTAMPTZ` | Sí | UTC | Nulo hasta verificar | Momento de la verificación del correo. |
+| `creado_en` | `TIMESTAMPTZ` | No | UTC | `= now()` | Alta de la cuenta. |
+| `ultimo_acceso` | `TIMESTAMPTZ` | Sí | UTC | — | Último inicio de sesión. |
+
+---
+
+## 12. Entidad `TOKEN_CUENTA`
+
+| Atributo | Tipo Lógico | Nulo | Unidad | Valores Permitidos / Restricciones | Descripción |
+|---|---|---|---|---|---|
+| `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
+| `usuario_id` | `UUID` | No | — | FK `USUARIO(id)` | Cuenta destinataria. |
+| `tipo` | `VARCHAR(30)` | No | — | `VERIFICACION_CORREO`, `RECUPERACION_PASSWORD` | Finalidad del enlace. |
+| `token_hash` | `VARCHAR(64)` | No | — | Hash del token | Solo se guarda el hash (`RS-008`). |
+| `creado_en` | `TIMESTAMPTZ` | No | UTC | `= now()` | Emisión. |
+| `caduca_en` | `TIMESTAMPTZ` | No | UTC | `> creado_en`. Plazo **[por definir]** | Caducidad. |
+| `usado_en` | `TIMESTAMPTZ` | Sí | UTC | Nulo hasta usarlo | Uso único del enlace. |
+
+---
+
+## 13. Entidad `SESION_PERSISTENTE`
+
+| Atributo | Tipo Lógico | Nulo | Unidad | Valores Permitidos / Restricciones | Descripción |
+|---|---|---|---|---|---|
+| `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
+| `usuario_id` | `UUID` | No | — | FK `USUARIO(id)` | Propietario de la sesión. |
+| `token_hash` | `VARCHAR(64)` | No | — | Hash del token | Solo se guarda el hash (`RS-009`). |
+| `creado_en` | `TIMESTAMPTZ` | No | UTC | `= now()` | Creación al marcar «Recordarme». |
+| `caduca_en` | `TIMESTAMPTZ` | No | UTC | Plazo **[por definir]** | Caducidad. |
+| `ultimo_uso_en` | `TIMESTAMPTZ` | Sí | UTC | — | Último uso. |
+| `revocada_en` | `TIMESTAMPTZ` | Sí | UTC | — | Revocación (cierre de sesión, cambio de contraseña, suspensión). |
+
+---
+
+## 14. Entidad `PROYECTO`
+
+| Atributo | Tipo Lógico | Nulo | Unidad | Valores Permitidos / Restricciones | Descripción |
+|---|---|---|---|---|---|
+| `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
+| `propietario_id` | `UUID` | No | — | FK `USUARIO(id)` | Propietario (`RN-011`). |
+| `nombre` | `VARCHAR(150)` | No | — | Texto | Nombre del proyecto. |
+| `creado_en` | `TIMESTAMPTZ` | No | UTC | `= now()` | Creación. |
+| `actualizado_en` | `TIMESTAMPTZ` | No | UTC | `>= creado_en` | Última modificación. |
+
+---
+
+## 15. Entidad `CROQUIS`
+
+| Atributo | Tipo Lógico | Nulo | Unidad | Valores Permitidos / Restricciones | Descripción |
+|---|---|---|---|---|---|
+| `id` | `UUID` | No | — | Generado v4 | Clave primaria. |
+| `propietario_id` | `UUID` | No | — | FK `USUARIO(id)` | Propietario (`RN-011`). |
+| `proyecto_id` | `UUID` | Sí | — | FK `PROYECTO(id)`, mismo propietario | Nulo si es un croquis individual. |
+| `titulo` | `VARCHAR(150)` | Sí | — | Texto | Nombre para listarlo en «Mis trabajos». Valor por defecto **[por definir]**. |
+| `escala_nominal` | `INT` | No | — | e.g. 50, 100, 200 (1:N) | Escala de visualización y exportación. |
+| `version_esquema` | `INT` | No | — | $\ge 1$ | Versión de la estructura del contenido, para reconstruir croquis antiguos. |
+| `expediente_referencia` | `VARCHAR(50)` | Sí | — | Texto libre, sin formato obligatorio | Número de expediente o referencia (`RN-013`). |
+| `fecha_accidente` | `DATE` | Sí | — | Texto libre sin restricciones de `SINIESTRO` | Fecha del accidente. |
+| `lugar` | `VARCHAR(255)` | Sí | — | Texto | Lugar del accidente. |
+| `observaciones` | `TEXT` | Sí | — | Máx. 4000 caracteres | Descripción u observaciones. |
+| `creado_en` | `TIMESTAMPTZ` | No | UTC | `= now()` | Creación. |
+| `actualizado_en` | `TIMESTAMPTZ` | No | UTC | `>= creado_en` | Última modificación. |
+
+> [!NOTE]
+> Los elementos del croquis (vías, vehículos, personas, señales, indicios, trayectorias, cotas, anotaciones, capas) se modelarán en el diseño detallado del editor (fase 9). Hasta entonces, el contenido estructurado del croquis no figura en este diccionario.

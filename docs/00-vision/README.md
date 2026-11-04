@@ -1,7 +1,7 @@
 ---
 estado: borrador
-version: 1.0
-actualizado: 2026-10-30
+version: 1.1
+actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
@@ -12,6 +12,9 @@ responsable: Lead Software Architect & Technical Documentation Lead
 El proyecto **RVAT (Reconstrucción Visual de Accidentes de Tráfico)** tiene como objetivo dotar al Cuerpo de la **Policía Local de Puerto Real (Cádiz)** de una solución tecnológica profesional para registrar, procesar, visualizar y reconstruir espacial y temporalmente siniestros viales a partir de los datos físicos, métricos y testimoniales recabados en el lugar del suceso.
 
 El sistema transforma mediciones dispersas de campo (cotas métricas respecto a puntos singulares, posiciones finales de vehículos, huellas de frenada y derrape, puntos probables de contacto y testimonios) en una **escena bidimensional a escala**, dotada de **línea temporal interactiva**, capaz de animar trayectorias y comparar **hipótesis técnicas alternativas** sobre la mecánica del accidente.
+
+> [!NOTE]
+> **Actualización 2026-11-04 (decisiones del responsable del producto):** la aplicación es de **acceso abierto**. Su público principal son los agentes de policía, pero cualquier persona puede utilizarla. El modelo de acceso, las cuentas y la organización de los croquis se definen en la sección 5.3. La identidad institucional (Policía Local de Puerto Real) y el alcance de las funciones de reconstrucción frente al editor de croquis abierto están pendientes de confirmación; ver las [cuestiones abiertas](../brain/decisiones/2026-11-04-acceso-cuentas-y-croquis.md).
 
 ---
 
@@ -36,6 +39,7 @@ Para garantizar la seguridad jurídica del sistema, se establecen los siguientes
 >    - **Hechos constatados / medidas reales** (huellas, posición final inmovilizada, impactos visibles).
 >    - **Valores calculados orientativos** (velocidad estimada con rango de incertidumbre).
 >    - **Hipótesis técnicas / trayectorias asumidas** propuestas por el instructor.
+> 5. **Un croquis no es un documento oficial por el mero hecho de generarse:** al ser la aplicación de acceso abierto, no se presupone que quien elabora un croquis sea agente de policía ni que el croquis tenga carácter de documento policial.
 
 ---
 
@@ -49,6 +53,9 @@ Para garantizar la seguridad jurídica del sistema, se establecen los siguientes
 | **Administrador del Sistema** | Gestión de TI municipal | Control de acceso basado en roles (RBAC), auditoría, seguridad y respaldo de datos. |
 | **Autoridad Judicial y Fiscalía** | Receptor externo de informes | Recepción de croquis e informes claros, legibles, con metodología científica explícita. |
 | **Delegación de Protección de Datos (DPO)** | Garante normativo municipal | Asegurar el cumplimiento de RGPD, LOPDGDD y Directiva (UE) 2016/680. |
+| **Usuario sin cuenta** | Usuario por defecto, público principal: agentes de policía; secundario: cualquier persona | Elaborar y exportar croquis de inmediato, sin registro. |
+| **Usuario registrado** | Usuario con cuenta verificada | Guardar, editar y consultar desde cualquier dispositivo sus proyectos y croquis. |
+| **Propietario del producto / Administrador** | Responsable global de la aplicación (inicialmente, el propietario del producto) | Gestionar cuentas, proyectos y croquis de todos los usuarios con trazabilidad. |
 
 ---
 
@@ -72,6 +79,42 @@ Para garantizar la seguridad jurídica del sistema, se establecen los siguientes
 - Importación automatizada de nubes de puntos LiDAR o fotogrametría aérea por drones.
 - Integración automática bidireccional con el sistema general de gestión policial (BPM) del Ayuntamiento (se evaluará en fases posteriores).
 - Aplicación nativa offline para dispositivos móviles (tablets/smartphones).
+
+### 5.3 Modelo de Acceso, Cuentas y Organización de los Trabajos
+
+Decisiones del responsable del producto (2026-11-04). Requisitos derivados: `RF-012` y `RF-014` a `RF-025`.
+
+**Perfiles de acceso**
+
+| Perfil | Cómo accede | Qué puede hacer | Qué no puede hacer |
+|---|---|---|---|
+| **Usuario sin cuenta** | Por defecto, directamente al editor | Crear croquis individuales, usar todas las herramientas, exportar a PDF y PNG, iniciar sesión o crear cuenta en cualquier momento | Guardar trabajos en el servidor |
+| **Usuario registrado** | Cuenta con correo verificado | Gestionar su cuenta; crear, guardar y editar proyectos y croquis individuales; consultarlos desde otros dispositivos | Acceder a trabajos de otros usuarios |
+| **Administrador** | Cuenta con perfil de administrador (inicialmente el propietario del producto) | Gestionar todas las cuentas y permisos; consultar, modificar y eliminar proyectos y croquis de cualquier usuario; gestionar los aspectos generales | — |
+
+**Flujo de entrada**
+
+```mermaid
+flowchart TD
+    A["Acceso a la aplicación"] --> B["Editor de croquis (sin registro obligatorio)"]
+    B --> C{"¿Quiere guardar su trabajo?"}
+    C -->|No| D["Sigue trabajando y puede exportar a PDF y PNG"]
+    C -->|Sí| E["Iniciar sesión o crear cuenta"]
+    E --> F["Cuenta verificada: guarda y conserva el croquis abierto"]
+```
+
+**Cuentas**
+- El registro es abierto y gratuito, sin aprobación del administrador. Campos: usuario (apodo), correo electrónico, contraseña y confirmación de contraseña.
+- La cuenta nace pendiente de verificación. Al confirmar el correo mediante el enlace recibido queda activa automáticamente. Mientras tanto, el usuario trabaja como usuario sin cuenta.
+- La verificación del correo dificulta las cuentas con direcciones falsas o ajenas, pero por sí sola no impide la creación masiva de cuentas con direcciones distintas. Las medidas adicionales están pendientes de decisión.
+- Verificar el correo no acredita que el usuario sea agente de policía.
+
+**Representación del escenario**
+- No se clasifica el tipo de vía (urbana, interurbana, etc.). Importa la libertad para representar la geometría del escenario: rectas, curvas, cruces, rotondas, incorporaciones, la disposición de los elementos, los vehículos y personas, las trayectorias, posiciones, impactos e indicios, y las medidas y referencias.
+
+**Datos del accidente y organización**
+- Cada croquis admite datos identificativos opcionales (expediente o referencia, fecha, lugar, descripción u observaciones), agrupados en un desplegable cerrado por defecto. Ninguno es obligatorio.
+- Los trabajos se organizan en proyectos y croquis individuales.
 
 ---
 

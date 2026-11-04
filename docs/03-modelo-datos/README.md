@@ -1,7 +1,7 @@
 ---
 estado: borrador
-version: 1.0
-actualizado: 2026-10-30
+version: 1.1
+actualizado: 2026-11-04
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
@@ -23,6 +23,11 @@ El modelo de datos de RVAT está diseñado para soportar la reconstrucción espa
 erDiagram
     USUARIO ||--o{ SINIESTRO : "crea / instruye"
     USUARIO ||--o{ REGISTRO_AUDITORIA : "origina"
+    USUARIO ||--o{ TOKEN_CUENTA : "recibe"
+    USUARIO ||--o{ SESION_PERSISTENTE : "mantiene"
+    USUARIO ||--o{ PROYECTO : "es propietario"
+    USUARIO ||--o{ CROQUIS : "es propietario"
+    PROYECTO |o--o{ CROQUIS : "agrupa (0..N)"
     
     SINIESTRO ||--|| ESCENARIO : "posee (1:1)"
     SINIESTRO ||--o{ VEHICULO : "involucra (1:N)"
@@ -187,19 +192,63 @@ erDiagram
     USUARIO {
         uuid id PK
         string nombre_usuario UK
-        string nip_placa UK
-        string email
+        string email UK
         string password_hash
         string rol
-        boolean activo
+        string estado_cuenta
+        timestamptz correo_verificado_en
+        timestamptz creado_en
         timestamptz ultimo_acceso
+    }
+
+    TOKEN_CUENTA {
+        uuid id PK
+        uuid usuario_id FK
+        string tipo
+        string token_hash
+        timestamptz creado_en
+        timestamptz caduca_en
+        timestamptz usado_en
+    }
+
+    SESION_PERSISTENTE {
+        uuid id PK
+        uuid usuario_id FK
+        string token_hash
+        timestamptz creado_en
+        timestamptz caduca_en
+        timestamptz ultimo_uso_en
+        timestamptz revocada_en
+    }
+
+    PROYECTO {
+        uuid id PK
+        uuid propietario_id FK
+        string nombre
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+
+    CROQUIS {
+        uuid id PK
+        uuid propietario_id FK
+        uuid proyecto_id FK "nulo = croquis individual"
+        string titulo
+        int escala_nominal
+        int version_esquema
+        string expediente_referencia "opcional"
+        date fecha_accidente "opcional"
+        string lugar "opcional"
+        string observaciones "opcional"
+        timestamptz creado_en
+        timestamptz actualizado_en
     }
 
     REGISTRO_AUDITORIA {
         uuid id PK
         timestamptz momento_utc
         uuid usuario_id FK
-        string nip_placa
+        string nombre_usuario
         string tipo_accion
         string entidad_nombre
         uuid entidad_id
@@ -223,8 +272,15 @@ erDiagram
 - Regla: La eliminación de una hipótesis elimina sus trayectorias y cálculos vinculados, sin tocar los vehículos ni el escenario.
 
 ### 3. Agregado de Seguridad y Auditoría
-- `Usuario` y `RegistroAuditoria` forman parte del módulo transversal de seguridad.
+- `Usuario`, `TokenCuenta`, `SesionPersistente` y `RegistroAuditoria` forman parte del módulo transversal de seguridad.
 - La tabla `REGISTRO_AUDITORIA` es inmutable y de inserción exclusiva (`APPEND-ONLY`).
+- `TokenCuenta` y `SesionPersistente` pertenecen al agregado `Usuario`. Solo se almacena el hash del token, nunca el token (`RS-008`, `RS-009`).
+
+### 4. Agregado `Proyecto` y Agregado `Croquis`
+- Un `Croquis` pertenece siempre a un `Usuario` propietario (`RN-011`). Si `proyecto_id` es nulo, es un croquis individual. Un `Proyecto` agrupa croquis del mismo propietario.
+- Los datos identificativos del accidente (`expediente_referencia`, `fecha_accidente`, `lugar`, `observaciones`) son opcionales y no siguen las restricciones de `Siniestro` (`RN-013`).
+- El croquis se persiste de forma estructurada: el lienzo es una vista de los datos. La estructura de los elementos del croquis (vías, vehículos, personas, señales, indicios, trayectorias, cotas y anotaciones) se define en el diseño detallado del editor (fase 9) y no está aún en este modelo. `version_esquema` permite reconstruir croquis guardados con versiones anteriores del editor.
+- **Pendiente (Q3):** no existe relación entre `Croquis`/`Proyecto` y `Siniestro`. Si un proyecto agrupa croquis como fases de un mismo accidente y cómo se relaciona con el expediente de siniestro del módulo de reconstrucción no está decidido.
 
 ---
 
