@@ -29,6 +29,7 @@ Punto de entrada de la base de conocimiento del proyecto. Reglas de uso y manten
 - [[sesiones/README|Sesiones de Trabajo]]: Bitácora cronológica de avance.
   - [[sesiones/2026-10-30-definicion-inicial|2026-10-30: Definición Inicial]]
   - [[sesiones/2026-11-04-diseno-arquitectura-especificacion|2026-11-04: Formalización de Arquitectura y Especificación Completa]]
+  - [[sesiones/2026-11-04-auditoria-consistencia|2026-11-04: Auditoría de Consistencia Funcional y Arquitectónica]]
 - [[ideas/README|Ideas y Propuestas]]: Propuestas de evolución (3D, drones, SIG).
 - [[referencias/README|Referencias]]: Bibliografía técnica (DGT, Centro Zaragoza, Cesvimap).
 
