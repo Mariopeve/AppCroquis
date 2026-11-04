@@ -1,51 +1,37 @@
 ---
 estado: borrador
-version: 0.1
+version: 1.0
 actualizado: 2026-10-30
-responsable:
+responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
-# Diagramas de secuencia
+# 04 — Diagramas de Secuencia e Interacción de RVAT
 
-Un diagrama por flujo relevante, en Mermaid. Archivo nombrado `SEQ-001-nombre.md`, con enlace al caso de uso que ilustra.
+Este directorio contiene los diagramas de interacción y secuencia para los flujos más relevantes del sistema. Cada diagrama modela la colaboración entre los actores policiales, la interfaz de usuario en Vaadin Flow, los servicios de aplicación, el dominio, los repositorios de persistencia y el subsistema de auditoría.
 
-## Listado
+---
 
-| ID | Flujo | Caso de uso | Estado |
-|---|---|---|---|
-| SEQ-001 | Alta de siniestro | CU-001 | Borrador (abajo) |
-| SEQ-002 | Reproducción de una hipótesis | CU-006 | Por redactar |
-| SEQ-003 | Cálculo de velocidad a partir de huella de frenada | CU-008 | Por redactar |
-| SEQ-004 | Exportación de informe PDF | CU-009 | Por redactar |
-| SEQ-005 | Inicio de sesión y autorización | CU-010 | Por redactar |
+## 1. Convenciones de Modelado
 
-## Convenciones
+- **Participantes con significado de dominio:**
+  - `Actor`: Agente de Atestados o Instructor Policial.
+  - `Vista`: Componente o vista Vaadin Flow en servidor.
+  - `Servicio`: Servicio de aplicación Spring `@Service` que implementa el contrato de operación correspondiente (`OP-XXX`).
+  - `Dominio / Entidad`: Agregado o entidad de negocio que encapsula reglas e invariantes (`Siniestro`, `Hipotesis`, `Calculo`).
+  - `Repositorio`: Repositorio Spring Data JPA / JDBC hacia PostgreSQL.
+  - `Auditoria`: Servicio de registro inmutable de auditoría (`OP-AUD-001`).
+- **Flujos Alternativos y Excepciones:** Representados mediante bloques `alt / else` de Mermaid.
+- **Límites Transaccionales:** Señalados explícitamente en el inicio y cierre del servicio de aplicación.
 
-- Participantes con nombre del dominio: `Agente`, `Vista`, `ServicioSiniestro`, `Repositorio`, `Auditoria`.
-- Mensajes en infinitivo o sustantivo de acción, en español.
-- Mostrar solo lo que aporta comprensión; no cada llamada interna.
+---
 
-## SEQ-001: Alta de siniestro (borrador de ejemplo)
+## 2. Catálogo de Diagramas de Secuencia
 
-```mermaid
-sequenceDiagram
-    actor Agente
-    participant Vista as Vista Vaadin
-    participant Servicio as ServicioSiniestro
-    participant Repo as RepositorioSiniestro
-    participant Auditoria
-
-    Agente->>Vista: Introducir datos básicos
-    Vista->>Servicio: crearSiniestro(datos)
-    Servicio->>Servicio: Validar reglas del dominio
-    alt Datos inválidos
-        Servicio-->>Vista: Errores de validación
-        Vista-->>Agente: Mostrar errores
-    else Datos válidos
-        Servicio->>Repo: guardar(siniestro en borrador)
-        Repo-->>Servicio: siniestro con id
-        Servicio->>Auditoria: registrar(creación, usuario)
-        Servicio-->>Vista: siniestro creado
-        Vista-->>Agente: Abrir ficha del siniestro
-    end
-```
+| Identificador | Flujo Ilustrado | Caso de Uso Vinculado | Contrato de Operación | Archivo |
+|---|---|---|---|---|
+| **SEQ-001** | Alta de Expediente de Siniestro | CU-001 | `OP-SIN-001` | [SEQ-001-alta-siniestro.md](SEQ-001-alta-siniestro.md) |
+| **SEQ-002** | Configuración de Escenario Vial | CU-002 | `OP-ESC-001` | [SEQ-002-configurar-escenario.md](SEQ-002-configurar-escenario.md) |
+| **SEQ-003** | Registro de Evidencias Métricas y Acotación | CU-004 | `OP-EVI-001` | [SEQ-003-registrar-evidencias.md](SEQ-003-registrar-evidencias.md) |
+| **SEQ-004** | Definición de Trayectorias y Animación Temporal | CU-006 | `OP-REC-002` | [SEQ-004-definir-trayectorias-animacion.md](SEQ-004-definir-trayectorias-animacion.md) |
+| **SEQ-005** | Cálculo Cinemático de Velocidad por Huella | CU-008 | `OP-REC-003` | [SEQ-005-calcular-velocidad-frenada.md](SEQ-005-calcular-velocidad-frenada.md) |
+| **SEQ-006** | Generación y Descarga de Informe PDF | CU-009 | `OP-INF-001` | [SEQ-006-exportar-informe-pdf.md](SEQ-006-exportar-informe-pdf.md) |

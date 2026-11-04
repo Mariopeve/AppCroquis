@@ -127,6 +127,14 @@ Before any code writing begins, an agent must verify that:
 7. Security and audit requirements are explicit.
 8. Acceptance tests are designed.
 
+### Diagram-Driven Implementation Directives:
+When coding begins, the implementation must strictly mirror the approved design diagrams:
+- **Use Case Diagrams (`docs/02-casos-de-uso/`):** Define user actions and view routing. Application services must provide a 1:1 API mapping for each documented use case step.
+- **Sequence Diagrams (`docs/04-diagramas-secuencia/`):** Dictate the exact method invocation flow across layers (`Vaadin View -> Application Service (@Transactional) -> Domain Entity/Aggregate -> JPA Repository -> Audit Service (REQUIRES_NEW)`). Do not add intermediary layers, skip validation blocks (`alt`), or bypass the audit service calls shown in the sequence diagrams.
+- **Logical Data Model & ER Diagrams (`docs/03-modelo-datos/`):** All Java entities, records, value objects, and database column names must strictly follow the attributes, relationships, cardinalities, and units of measurement defined in the data dictionary. No inventing unmodeled fields or relations.
+- **Architecture & Module Flowcharts (`docs/05-arquitectura/`):** Package structure must adhere to `es.puertoreal.rvat.<module>` boundaries. Zero direct cross-module database joins or package leaks.
+- **Lienzo 2D Component Diagram (`docs/07-diseno-ui/`):** The canvas component in JavaScript/Lit must adhere to the layers and JSON event contracts specified in the architecture.
+
 ---
 
 ## 7. Mandatory Git Workflow
@@ -208,3 +216,4 @@ Full details in `docs/10-pruebas/estrategia-pruebas.md` and `docs/10-pruebas/pue
 - **Institutional Tone:** Professional, sober, precise. No purple gradients, playful emojis, or consumer-grade microcopy in police applications.
 - **Ask Before Guessing:** If requirements or domain boundaries are ambiguous, formulate clear questions rather than making silent assumptions.
 - **No Claim Without Execution:** Never state that tests or validation checks passed without having actually executed them.
+- **Avoid the overuse of emojis:** Avoid using emojis until it is neccesary.
