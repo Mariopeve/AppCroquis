@@ -1,59 +1,76 @@
 ---
 estado: borrador
-version: 0.1
-actualizado: 2026-10-30
-responsable:
+version: 1.0
+actualizado: 2026-11-04
+responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
-# Arquitectura
+# 05 — Arquitectura del Sistema RVAT
 
-## Estilo
+## 1. Visión y Estilo Arquitectónico
 
-Monolito modular desplegable como una sola aplicación. Paquetes por funcionalidad. UI servidor-side con Vaadin Flow. Un solo despliegue y una sola base de datos reducen la complejidad operativa, adecuada para un equipo pequeño y un entorno municipal.
-
-## Contexto
+RVAT está diseñado como un **Monolito Modular** en Java 21 LTS con Spring Boot 4 y Vaadin 25 (Flow), desplegable como un único artefacto ejecutable con base de datos relacional PostgreSQL.
 
 ```mermaid
-flowchart LR
-    Agente([Agente]) --> App
-    Instructor([Instructor]) --> App
-    Admin([Administrador]) --> App
-    subgraph App[RVAT]
-        UI[Vaadin Flow] --> Aplicacion[Servicios de aplicación]
-        Aplicacion --> Dominio[Dominio]
-        Aplicacion --> Infra[Infraestructura]
+flowchart TD
+    subgraph UI_Layer["Capa de Presentación (Vaadin 25 Flow / Server-Side UI)"]
+        Views["Vistas de Módulo\n(SiniestroView, ReconstruccionView, etc.)"]
+        CanvasComponent["Lienzo 2D Component\n(Custom Lit/JS Web Component - Solo Render y Eventos)"]
     end
-    Infra --> BD[(PostgreSQL)]
-    Infra --> Ficheros[(Almacén de adjuntos)]
+
+    subgraph App_Layer["Capa de Aplicación (Spring @Service)"]
+        AppServices["Servicios de Aplicación / Casos de Uso\n(Implementan Contratos OP-XXX)"]
+    end
+
+    subgraph Domain_Layer["Capa de Dominio (Puro Java 21)"]
+        Aggregates["Agregados y Entidades\n(Siniestro, Hipotesis, Calculo)"]
+        ValueObjects["Value Objects e Invariantes\n(PuntoTrayectoria, Magnitudes)"]
+    end
+
+    subgraph Infra_Layer["Capa de Infraestructura"]
+        RepoAdapters["Repositorios Spring Data JPA / JDBC"]
+        PdfGenerator["Motor de Generación PDF (OpenPDF)"]
+        FileStore["Almacén de Adjuntos (Volumen Local / Filesystem)"]
+    end
+
+    subgraph External["Persistencia Externa"]
+        Postgres[(PostgreSQL 16+)]
+        DiskStorage[(Almacenamiento Local Seguro)]
+    end
+
+    Views --> AppServices
+    CanvasComponent <-->|JSON Events| Views
+    AppServices --> Aggregates
+    AppServices --> ValueObjects
+    AppServices --> RepoAdapters
+    AppServices --> PdfGenerator
+    AppServices --> FileStore
+    RepoAdapters --> Postgres
+    FileStore --> DiskStorage
 ```
 
-## Módulos
+---
 
-| Módulo | Responsabilidad |
-|---|---|
-| siniestro | Agregado raíz y ciclo de vida |
-| escenario | Vía, señalización, entorno |
-| interviniente | Vehículos y personas |
-| evidencia | Evidencias y mediciones |
-| reconstruccion | Hipótesis, trayectorias, cálculos |
-| informe | Generación de PDF |
-| usuario | Identidad y roles |
-| auditoria | Registro de actividad |
-| ui | Layout, tema y componentes compartidos |
+## 2. Límites y Módulos del Sistema (`es.puertoreal.rvat`)
 
-Reglas:
-- Un módulo expone una API pública y oculta el resto.
-- Las dependencias van de `ui` hacia `aplicacion`, de ahí a `dominio`. El dominio no depende de Spring ni de Vaadin salvo anotaciones de persistencia si el ADR lo acepta.
-- La verificación automática de límites (Spring Modulith u otra) se decide en un ADR.
+| Módulo | Paquete Base | Responsabilidad Principal | Dependencias Permitidas |
+|---|---|---|---|
+| `siniestro` | `es.puertoreal.rvat.siniestro` | Agregado raíz del expediente policial, ciclo de vida (`BORRADOR`, `EN_ANALISIS`, `CERRADO`) y diligencias. | `compartido`, `auditoria` |
+| `escenario` | `es.puertoreal.rvat.escenario` | Geometría de calzada, carriles, tipo y estado de firme, meteorología, señalización. | `siniestro`, `compartido`, `auditoria` |
+| `interviniente` | `es.puertoreal.rvat.interviniente` | Vehículos a escala y personas implicadas con datos mínimos. | `siniestro`, `compartido`, `auditoria` |
+| `evidencia` | `es.puertoreal.rvat.evidencia` | Huellas, restos, posiciones finales referenciadas a PR fijos. | `siniestro`, `interviniente`, `compartido`, `auditoria` |
+| `reconstruccion` | `es.puertoreal.rvat.reconstruccion` | Hipótesis alternativas, trayectorias en línea de tiempo, cálculos cinemáticos de velocidad. | `siniestro`, `escenario`, `interviniente`, `evidencia`, `compartido`, `auditoria` |
+| `informe` | `es.puertoreal.rvat.informe` | Ensamble, rasterizado del croquis y compilación de PDF institucional. | `siniestro`, `reconstruccion`, `compartido`, `auditoria` |
+| `usuario` | `es.puertoreal.rvat.usuario` | Autenticación, cuentas policiales y roles (RBAC). | `compartido`, `auditoria` |
+| `auditoria` | `es.puertoreal.rvat.auditoria` | Registro inmutable de trazabilidad de acciones (`REQUIRES_NEW`). | `compartido` |
+| `ui` | `es.puertoreal.rvat.ui` | Vistas Vaadin Flow, layout general, componentes visuales compartidos. | Todos los servicios de aplicación públicos. |
+| `compartido` | `es.puertoreal.rvat.compartido` | Clases base, Value Objects genéricos, excepciones transversales de dominio. | Ninguna |
 
-## Lienzo de reconstrucción
+---
 
-Componente aislado con su propio contrato de datos (escena en JSON). Opciones a prototipar: Canvas 2D, SVG o librería de gráficos. Debe funcionar sin lógica de negocio: recibe escena y hipótesis, emite cambios. Decisión pendiente en ADR.
+## 3. Reglas de Arquitectura Mandatorias
 
-## Persistencia
-
-PostgreSQL con migraciones Flyway. Fechas en `timestamptz` (UTC). Geometría con PostGIS si el ADR lo aprueba.
-
-## Pendiente de decidir
-
-Autenticación, almacenamiento de adjuntos, generación de PDF, despliegue y copias de seguridad. Cada punto se cierra con un ADR.
+1. **Cero Lógica de Negocio en Vistas:** Las clases de vista Vaadin (`@Route`) solo orquestan componentes visuales y delegan inmediatamente en los servicios de aplicación (`OP-XXX`).
+2. **Dominio Desacoplado:** Las entidades y reglas del dominio no dependen de clases web de Vaadin ni de frameworks externos de presentación.
+3. **Aislamiento del Lienzo 2D:** El editor de croquis cenital se encapsula como un componente cliente (JavaScript/Lit) que intercambia exclusivamente estructuras de datos JSON con el servidor, sin contener reglas de negocio.
+4. **Verificación Automática:** Las fronteras entre módulos se verifican en tiempo de compilación y prueba mediante **Spring Modulith** / **ArchUnit** (ver `ADR-0008`).

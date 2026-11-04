@@ -1,139 +1,232 @@
 ---
 estado: borrador
-version: 0.1
+version: 1.0
 actualizado: 2026-10-30
-responsable:
+responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
-# Modelo lógico de datos
+# 03 — Modelo Lógico de Datos del Sistema RVAT
 
-Propuesta inicial para validar. Es lógico: no fija tipos físicos de PostgreSQL ni índices; eso se decide al diseñar las migraciones.
+## 1. Visión General y Principios de Modelado
 
-## Diagrama
+El modelo de datos de RVAT está diseñado para soportar la reconstrucción espacial, temporal y documental de siniestros viales. Sigue los principios del **Diseño Guiado por el Dominio (DDD)** para definir límites de agregados, entidades y objetos de valor:
+
+1. **Estructura sobre Gráficos:** Los datos de vehículos, cotas métricas, evidencias y trayectorias se almacenan de manera relacional y estructurada. El lienzo 2D es una vista renderizada de estos datos; la geometría gráfica nunca es la única representación persistida.
+2. **Inmutabilidad y Ciclo de Vida:** La entidad raíz `Siniestro` controla el estado de todo el agregado. Una vez en estado `Cerrado`, todas las entidades dependientes quedan protegidas contra modificaciones destructivas (`RN-002`).
+3. **Unidades Explícitas:** Todo atributo que mida una magnitud física incorpora su unidad en el nombre del campo o en el tipo tipado (e.g. `longitud_metros`, `velocidad_kmh`, `rumbo_grados`, `masa_kg`).
+
+---
+
+## 2. Diagrama Lógico de Entidad-Relación (Mermaid ERD)
 
 ```mermaid
 erDiagram
-    USUARIO ||--o{ SINIESTRO : crea
-    SINIESTRO ||--|| ESCENARIO : tiene
-    SINIESTRO ||--o{ VEHICULO : involucra
-    SINIESTRO ||--o{ PERSONA : involucra
-    SINIESTRO ||--o{ EVIDENCIA : contiene
-    SINIESTRO ||--o{ HIPOTESIS : evalua
-    SINIESTRO ||--o{ ADJUNTO : adjunta
-    VEHICULO ||--o{ PERSONA : transporta
-    EVIDENCIA ||--o{ ADJUNTO : documenta
-    HIPOTESIS ||--o{ TRAYECTORIA : define
-    VEHICULO ||--o{ TRAYECTORIA : sigue
-    TRAYECTORIA ||--o{ PUNTO_TRAYECTORIA : compone
-    HIPOTESIS ||--o{ CALCULO : justifica
-    SINIESTRO ||--o{ INFORME : genera
-    USUARIO ||--o{ REGISTRO_AUDITORIA : origina
+    USUARIO ||--o{ SINIESTRO : "crea / instruye"
+    USUARIO ||--o{ REGISTRO_AUDITORIA : "origina"
+    
+    SINIESTRO ||--|| ESCENARIO : "posee (1:1)"
+    SINIESTRO ||--o{ VEHICULO : "involucra (1:N)"
+    SINIESTRO ||--o{ PERSONA : "involucra (1:N)"
+    SINIESTRO ||--o{ PUNTO_REFERENCIA : "define (1:N)"
+    SINIESTRO ||--o{ EVIDENCIA : "registra (1:N)"
+    SINIESTRO ||--o{ HIPOTESIS : "evalua (1:N)"
+    SINIESTRO ||--o{ INFORME : "emite (1:N)"
+    
+    VEHICULO ||--o{ PERSONA : "transporta (0..1:N)"
+    VEHICULO ||--o{ TRAYECTORIA : "sigue (1:N)"
+    
+    PUNTO_REFERENCIA ||--o{ EVIDENCIA : "acota (1:N)"
+    EVIDENCIA ||--o{ ADJUNTO : "documenta (0..1:N)"
+    SINIESTRO ||--o{ ADJUNTO : "adjunta (1:N)"
+    
+    HIPOTESIS ||--o{ TRAYECTORIA : "contiene (1:N)"
+    HIPOTESIS ||--o{ CALCULO : "justifica (0..N)"
+    EVIDENCIA ||--o{ CALCULO : "alimenta (0..1:N)"
+    
+    TRAYECTORIA ||--|{ PUNTO_TRAYECTORIA : "compone ordenado (2..N)"
 
     SINIESTRO {
-        uuid id
-        string referencia_diligencias
-        datetime fecha_hora_suceso
+        uuid id PK
+        string referencia_diligencias UK
+        timestamptz fecha_hora_suceso
         string estado
-        string localizacion
+        string localizacion_texto
+        decimal latitud
+        decimal longitud
+        timestamptz creado_en
+        timestamptz cerrado_en
     }
+
     ESCENARIO {
-        uuid id
+        uuid id PK
+        uuid siniestro_id FK
         string tipo_via
+        string configuracion_traza
+        decimal anchura_calzada_m
+        int numero_carriles
         string estado_firme
+        string tipo_superficie
+        int limite_velocidad_kmh
         string meteorologia
         string iluminacion
-        string senalizacion
     }
+
+    PUNTO_REFERENCIA {
+        uuid id PK
+        uuid siniestro_id FK
+        string codigo_pr
+        string descripcion
+        decimal coord_x_m
+        decimal coord_y_m
+    }
+
     VEHICULO {
-        uuid id
-        string tipo
+        uuid id PK
+        uuid siniestro_id FK
+        string codigo_escena
+        string categoria
         string marca_modelo
+        string matricula
         decimal longitud_m
         decimal anchura_m
-        decimal masa_estimada_kg
+        decimal masa_kg
+        string color_hex
     }
+
     PERSONA {
-        uuid id
+        uuid id PK
+        uuid siniestro_id FK
+        uuid vehiculo_id FK
         string rol
         string identificador_pseudonimizado
+        string gravedad_lesion
+        string resultado_alcoholemia
     }
+
     EVIDENCIA {
-        uuid id
-        string tipo
+        uuid id PK
+        uuid siniestro_id FK
+        uuid punto_referencia_id FK
+        uuid vehiculo_id FK
+        string codigo_evidencia
+        string tipo_evidencia
         string descripcion
-        decimal medida_m
-        string punto_referencia
+        decimal distancia_x_m
+        decimal distancia_y_m
+        decimal longitud_m
+        decimal anchura_m
     }
+
     HIPOTESIS {
-        uuid id
+        uuid id PK
+        uuid siniestro_id FK
         string nombre
         string descripcion
+        boolean es_principal
+        timestamptz creada_en
     }
+
     TRAYECTORIA {
-        uuid id
+        uuid id PK
+        uuid hipotesis_id FK
+        uuid vehiculo_id FK
+        string color_traza_hex
     }
+
     PUNTO_TRAYECTORIA {
-        uuid id
-        decimal t_s
-        decimal x_m
-        decimal y_m
+        uuid id PK
+        uuid trayectoria_id FK
+        decimal tiempo_segundos
+        decimal pos_x_m
+        decimal pos_y_m
         decimal rumbo_grados
         decimal velocidad_kmh
+        int orden_secuencia
     }
+
     CALCULO {
-        uuid id
-        string tipo
-        string parametros
-        decimal resultado
-        string unidad
+        uuid id PK
+        uuid hipotesis_id FK
+        uuid evidencia_id FK
+        string tipo_calculo
+        decimal velocidad_estimada_kmh
+        decimal incertidumbre_min_kmh
+        decimal incertidumbre_max_kmh
+        decimal coeficiente_mu
+        decimal pendiente_porcentaje
+        decimal eficacia_frenada
+        string formula_aplicada
+        string fuente_bibliografica
+        string aviso_orientativo
+        timestamptz calculado_en
     }
+
     ADJUNTO {
-        uuid id
-        string nombre
+        uuid id PK
+        uuid siniestro_id FK
+        uuid evidencia_id FK
+        string nombre_fichero
         string tipo_mime
+        bigint tamano_bytes
+        string ruta_almacenamiento
+        string hash_sha256
+        timestamptz subido_en
     }
+
     INFORME {
-        uuid id
-        datetime generado_en
+        uuid id PK
+        uuid siniestro_id FK
+        uuid hipotesis_id FK
+        int version_secuencial
+        string nombre_fichero
+        string hash_sha256
+        timestamptz generado_en
+        uuid generado_por_usuario_id FK
     }
+
     USUARIO {
-        uuid id
-        string nombre_usuario
+        uuid id PK
+        string nombre_usuario UK
+        string nip_placa UK
+        string email
+        string password_hash
         string rol
+        boolean activo
+        timestamptz ultimo_acceso
     }
+
     REGISTRO_AUDITORIA {
-        uuid id
-        datetime momento
-        string accion
-        string entidad
+        uuid id PK
+        timestamptz momento_utc
+        uuid usuario_id FK
+        string nip_placa
+        string tipo_accion
+        string entidad_nombre
+        uuid entidad_id
+        string detalles_json
+        string direccion_ip
     }
 ```
 
-## Entidades
+---
 
-| Entidad | Descripción | Notas |
-|---|---|---|
-| SINIESTRO | Agregado raíz del accidente | Estados: borrador, en análisis, cerrado |
-| ESCENARIO | Condiciones y geometría del lugar | Geometría (PostGIS) pendiente de ADR |
-| VEHICULO | Vehículo implicado | Dimensiones para dibujar a escala |
-| PERSONA | Conductor, ocupante, peatón, ciclista | Minimizar datos; valorar pseudonimización |
-| EVIDENCIA | Huella, resto, posición final, punto de impacto | Medida siempre con punto de referencia |
-| HIPOTESIS | Versión de cómo ocurrió el accidente | Varias por siniestro |
-| TRAYECTORIA / PUNTO_TRAYECTORIA | Posición y velocidad de un vehículo en el tiempo, dentro de una hipótesis | Unidades en el nombre del atributo |
-| CALCULO | Resultado orientativo con parámetros | Guarda fórmula usada y supuestos |
-| ADJUNTO | Fotografía o documento | Almacenamiento físico pendiente de ADR |
-| INFORME | PDF generado | Guardar versión y hipótesis incluidas |
-| USUARIO | Cuenta de acceso | Depende de la decisión de autenticación |
-| REGISTRO_AUDITORIA | Traza de acciones | Inmutable |
+## 3. Límites de Agregados y Reglas de Propiedad (DDD)
 
-## Preguntas abiertas
+### 1. Agregado Raíz `Siniestro`
+- Controla el ciclo de vida del expediente.
+- **Entidades contenidas en cascada:** `Escenario`, `PuntoReferencia`, `Vehiculo`, `Persona`, `Evidencia`, `Adjunto`.
+- Si se archiva el siniestro, se archiva todo el árbol dependiente.
 
-- Qué datos de personas son necesarios realmente y con qué base legal. **[Validar con DPO]**
-- Sistema de coordenadas y uso de PostGIS.
-- Dónde se almacenan los ficheros adjuntos (base de datos o sistema de ficheros).
-- Cómo se versionan las hipótesis y los informes.
-- Si un siniestro cerrado es inmutable.
+### 2. Agregado `Reconstruccion` (Raíz `Hipotesis`)
+- Pertenece al contexto de un `Siniestro`, pero mantiene un agregado propio para permitir la creación, modificación y eliminación de hipótesis sin riesgo de alterar las evidencias físicas de campo.
+- **Entidades contenidas:** `Trayectoria`, `PuntoTrayectoria`, `Calculo`.
+- Regla: La eliminación de una hipótesis elimina sus trayectorias y cálculos vinculados, sin tocar los vehículos ni el escenario.
 
-## Diccionario de datos
+### 3. Agregado de Seguridad y Auditoría
+- `Usuario` y `RegistroAuditoria` forman parte del módulo transversal de seguridad.
+- La tabla `REGISTRO_AUDITORIA` es inmutable y de inserción exclusiva (`APPEND-ONLY`).
 
-Pendiente: una tabla por entidad con atributo, tipo lógico, obligatoriedad, unidad y regla de validación. Se redacta al aprobar el diagrama.
+---
+
+## 4. Diccionario de Datos Completo
+Consulte el documento complementario [diccionario-datos.md](diccionario-datos.md) para el detalle exhaustivo de tablas, tipos lógicos, restricciones nulas, valores permitidos y reglas de integridad de cada atributo.

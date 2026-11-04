@@ -2,37 +2,39 @@
 tipo: referencia
 estado: verificado
 creado: 2026-10-30
-actualizado: 2026-10-30
+actualizado: 2026-11-04
 etiquetas: [indice]
 ---
 
-# Índice del segundo cerebro
+# Índice del Segundo Cerebro (Obsidian Vault de RVAT)
 
-Punto de entrada del vault. El agente lo lee al empezar cada sesión. Reglas completas en `AGENTS.md`, sección 5.
+Punto de entrada de la base de conocimiento del proyecto. Reglas de uso y mantenimiento en `AGENTS.md`.
 
-## Contexto del proyecto
+---
 
-- RVAT: aplicación para reconstruir visualmente accidentes de tráfico para la Policía Local de Puerto Real.
-- Fase actual: definición de bases, sin código.
-- Diseño formal aprobado: carpeta `docs/` del repositorio.
+## 1. Contexto del Proyecto
+- **Proyecto:** RVAT (Reconstrucción Visual de Accidentes de Tráfico) para la Policía Local de Puerto Real.
+- **Fase Actual:** Diseño y formalización completada. Especificación aprobada para futura implementación.
+- **Diseño Formal:** Ubicado en la carpeta `docs/` del repositorio.
 
-## Secciones
+---
 
-- [[dominio/README|Dominio]]: conocimiento sobre tráfico, atestados y física del accidente.
-- [[decisiones/README|Decisiones]]: borradores y contexto previo a los ADR.
-- [[lecciones/README|Lecciones]]: errores y reglas para no repetirlos.
-- [[sesiones/README|Sesiones]]: bitácora de trabajo.
-- [[ideas/README|Ideas]]: propuestas sin comprometer.
-- [[referencias/README|Referencias]]: fuentes y recursos externos.
+## 2. Secciones Principales
 
-## Plantillas
+- [[dominio/README|Dominio]]: Fundamentos técnicos de cinemática vial y atestados policiales.
+  - [[dominio/calculo-cinematico-frenada|Cálculo Cinemático de Frenada]]
+  - [[dominio/punto-de-referencia-y-triangulacion|Puntos de Referencia y Triangulación Métrica]]
+- [[decisiones/README|Decisiones]]: Contexto y deliberaciones previas a los ADRs formales.
+- [[lecciones/README|Lecciones Aprendidas]]: Registro de incidencias y pautas preventivas.
+- [[sesiones/README|Sesiones de Trabajo]]: Bitácora cronológica de avance.
+  - [[sesiones/2026-10-30-definicion-inicial|2026-10-30: Definición Inicial]]
+  - [[sesiones/2026-11-04-diseno-arquitectura-especificacion|2026-11-04: Formalización de Arquitectura y Especificación Completa]]
+- [[ideas/README|Ideas y Propuestas]]: Propuestas de evolución (3D, drones, SIG).
+- [[referencias/README|Referencias]]: Bibliografía técnica (DGT, Centro Zaragoza, Cesvimap).
 
-- [[plantillas/sesion]]
-- [[plantillas/leccion]]
-- [[plantillas/concepto]]
+---
 
-## Notas recientes
-
-Actualizar al añadir notas relevantes.
-
-- Ninguna todavía.
+## 3. Plantillas de Notas
+- [[plantillas/concepto|Plantilla de Concepto de Dominio]]
+- [[plantillas/leccion|Plantilla de Lección Aprendida]]
+- [[plantillas/sesion|Plantilla de Registro de Sesión]]

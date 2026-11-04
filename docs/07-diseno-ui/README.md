@@ -1,62 +1,61 @@
 ---
 estado: borrador
-version: 0.1
-actualizado: 2026-10-30
-responsable:
+version: 1.0
+actualizado: 2026-11-04
+responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
-# Diseño de interfaz
+# 07 — Diseño de Interfaz de Usuario y Especificación del Lienzo 2D
 
-Resumen en [AGENTS.md](../../AGENTS.md), sección 8. Este documento es el detalle y crece con las pantallas.
+## 1. Principios de Diseño UI Policial
+1. **Sobriedad y Rigor Institucional:** Ausencia de elementos superfluos, gradientes llamativos o microcopias desenfadadas.
+2. **Jerarquía Visual y Densidad Media:** Optimizado para jornadas prolongadas de oficina y lectura rápida de cotas métricas.
+3. **Unidades Explícitas:** Todo dato numérico va acompañado en su etiqueta o sufijo de la unidad física del SI ($m, km/h, kg, ^\circ$).
+4. **Accesibilidad:** WCAG 2.1 nivel AA y operación completa por teclado.
 
-## Principios
+---
 
-1. Sobriedad institucional: transmitir fiabilidad, no espectáculo.
-2. Densidad media y jerarquía clara: uso prolongado y datos técnicos.
-3. Toda cifra con su unidad; todo cálculo con fórmula, parámetros y aviso orientativo.
-4. Estado nunca comunicado solo con color.
-5. Accesible por teclado y legible (WCAG 2.1 AA).
+## 2. Paleta de Colores y Tokens Lumo
 
-## Tokens de diseño (propuesta)
-
-| Token | Valor | Uso |
+| Token Lumo / CSS | Hex | Uso Institucional |
 |---|---|---|
-| `--rvat-primario` | `#0B2545` | Cabecera, acción principal |
-| `--rvat-primario-activo` | `#13315C` | Hover y activo |
-| `--rvat-secundario` | `#1F5F8B` | Enlaces, selección |
-| `--rvat-fondo` | `#F4F6F8` | Fondo de aplicación |
-| `--rvat-superficie` | `#FFFFFF` | Formularios y paneles |
-| `--rvat-borde` | `#D0D7DE` | Separadores |
-| `--rvat-texto` | `#1B1F23` | Texto principal |
-| `--rvat-texto-suave` | `#57606A` | Texto secundario |
-| `--rvat-aviso` | `#B7791F` | Atención |
-| `--rvat-error` | `#B42318` | Error |
-| `--rvat-ok` | `#1E7B4D` | Confirmación |
+| `--rvat-header-bg` | `#0B2545` | Barra superior institucional Policía Local de Puerto Real |
+| `--rvat-primary` | `#13315C` | Acciones principales y botones de guardado |
+| `--rvat-secondary` | `#1F5F8B` | Pestañas activas y enlaces |
+| `--rvat-bg-app` | `#F4F6F8` | Fondo de pantallas de gestión |
+| `--rvat-surface` | `#FFFFFF` | Paneles, tarjetas y modales |
+| `--rvat-border` | `#D0D7DE` | Líneas divisorias de tablas y formularios |
+| `--rvat-text-main` | `#1B1F23` | Tipografía principal de alta legibilidad |
+| `--rvat-warning` | `#B7791F` | Avisos de cálculo cinemático y márgenes de error |
+| `--rvat-error` | `#B42318` | Inconsistencias temporales o validaciones fallidas |
+| `--rvat-success` | `#1E7B4D` | Confirmación de guardado o expediente cerrado |
 
-Comprobar contraste de cada par texto/fondo antes de aprobar. **[Pendiente]**
+---
 
-## Estructura de navegación
+## 3. Especificación Detallada del Lienzo 2D Cenital (Editor de Reconstrucción)
 
 ```mermaid
 flowchart TD
-    Inicio[Listado de siniestros] --> Ficha[Ficha de siniestro]
-    Ficha --> Datos
-    Ficha --> Escenario
-    Ficha --> Intervinientes
-    Ficha --> Evidencias
-    Ficha --> Reconstruccion[Reconstrucción]
-    Ficha --> Informe
-    Inicio --> Admin[Administración]
+    subgraph Toolbar["Barra de Herramientas Superior"]
+        T1["Seleccionar"] --- T2["Mover/Pan"] --- T3["Rotar"] --- T4["Acotar (Regla)"] --- T5["Zoom +/-"] --- T6["Selector Escala (1:100 / 1:50)"]
+    end
+
+    subgraph MainArea["Área Central de Trabajo"]
+        Catalog["Panel Izquierdo:\nCatálogo de Elementos\n- Vehículos V1, V2\n- Evidencias E-01, HF-01\n- Puntos Ref PR-01\n- Señales Viales"]
+        Canvas["Lienzo Gráfico HTML5 2D:\n- Rejilla métrica (malla 1m / 0.1m)\n- Capa 1: Vía y Señalización\n- Capa 2: Huellas y Cotas Fijas\n- Capa 3: Vehículos a escala\n- Capa 4: PPI (Punto Impacto)"]
+        Inspector["Panel Derecho:\nInspector de Propiedades\n- Coord X: 14.50 m\n- Coord Y: 3.20 m\n- Rumbo: 45.0°\n- Longitud: 4.40 m\n- Anchura: 1.80 m"]
+    end
+
+    subgraph Timeline["Panel Inferior: Línea Temporal y Animación"]
+        TL_Controls["[|<] [<<] [ Play/Pausa ] [>>] [>|]  |  Velocidad: 0.25x / 0.5x / 1.0x"]
+        TL_Track["Regleta de Tiempo (Segundos): t = -3.0s ... t = 0.0s (Impacto) ... t = +2.0s (Pos. Final)"]
+    end
+
+    Toolbar --> MainArea
+    MainArea --> Timeline
 ```
 
-## Pantallas previstas
-
-| Pantalla | Caso de uso | Estado |
-|---|---|---|
-| Listado de siniestros | CU-001 | Por diseñar |
-| Ficha de siniestro | CU-001 a CU-004 | Por diseñar |
-| Editor de reconstrucción | CU-005 a CU-008 | Por diseñar |
-| Informe | CU-009 | Por diseñar |
-| Usuarios y auditoría | CU-010, CU-011 | Por diseñar |
-
-Cada pantalla se documenta con: objetivo, wireframe (Mermaid o descripción), componentes, estados (carga, vacío, error), textos y atajos.
+### Funcionalidades Específicas del Lienzo:
+- **Calibración y Escala:** Soporte de visualización métrica estricta (1 metro en terreno = $N$ píxeles configurables con selector de escala normalizada 1:50, 1:100 o 1:200).
+- **Control por Capas:** Posibilidad de bloquear u ocultar capas (Geometría de calzada, Cotas métricas, Evidencias, Vehículos, Anotaciones policiales).
+- **Inspector Métrico:** Al seleccionar cualquier vehículo o huella, el panel lateral muestra y permite editar directamente sus coordenadas métricas con 2 decimales y su ángulo sexagesimal.
