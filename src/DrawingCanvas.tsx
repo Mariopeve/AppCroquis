@@ -1,24 +1,28 @@
-import { useState, useLayoutEffect, useRef } from 'react';
+import { useRef, useLayoutEffect, useState } from 'react';
 import { Stage, Layer, Line } from 'react-konva';
+import Konva from 'konva';
 import './DrawingCanvas.css';
 
-type Tool = 'freehand' | 'line';
-type Element = {
-  id: number;
+export type Tool = 'freehand' | 'line';
+
+export interface SketchElement {
+  id: string;
   type: Tool;
   points: number[];
-};
-
-interface DrawingCanvasProps {
-  tool: Tool;
-  onClear: (clearFn: () => void) => void;
 }
 
-const DrawingCanvas = ({ tool, onClear }: DrawingCanvasProps) => {
+interface DrawingCanvasProps {
+  elements: SketchElement[];
+  tool: Tool;
+  onCommit: (element: SketchElement) => void;
+}
+
+const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [elements, setElements] = useState<Element[]>([]);
   const isDrawing = useRef(false);
+  const currentPoints = useRef<number[]>([]);
+  const startId = useRef<string>('');
 
   useLayoutEffect(() => {
     const updateDimensions = () => {
@@ -35,32 +39,94 @@ const DrawingCanvas = ({ tool, onClear }: DrawingCanvasProps) => {
     return () => observer.disconnect();
   }, []);
 
-  onClear(() => setElements([]));
+  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    // Only start drawing on the stage background, not on existing shapes
+    if (e.target !== e.target.getStage()) return;
 
-  const handleMouseDown = (e: any) => {
     isDrawing.current = true;
-    const pos = e.target.getStage().getPointerPosition();
-    setElements([...elements, { id: Date.now(), type: tool, points: [pos.x, pos.y] }]);
+    const stage = e.target.getStage();
+    const pos = stage.getPointerPosition();
+    if (!pos) return;
+
+    currentPoints.current = [pos.x, pos.y];
+    startId.current = crypto.randomUUID();
   };
 
-  const handleMouseMove = (e: any) => {
+  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
     if (!isDrawing.current) return;
+
     const stage = e.target.getStage();
-    const point = stage.getPointerPosition();
-    const lastElement = elements[elements.length - 1];
+    if (!stage) return;
+    const pos = stage.getPointerPosition();
+    if (!pos) return;
 
     if (tool === 'freehand') {
-      lastElement.points = lastElement.points.concat([point.x, point.y]);
+      currentPoints.current = [...currentPoints.current, pos.x, pos.y];
     } else if (tool === 'line') {
-      lastElement.points = [lastElement.points[0], lastElement.points[1], point.x, point.y];
+      // For lines, keep only start point and current point
+      currentPoints.current = [
+        currentPoints.current[0],
+        currentPoints.current[1],
+        pos.x,
+        pos.y,
+      ];
     }
-    elements.splice(elements.length - 1, 1, lastElement);
-    setElements([...elements]);
+    // Force re-render to show the in-progress stroke
+    // We don't update parent state here - only local ref
   };
 
   const handleMouseUp = () => {
+    if (!isDrawing.current) return;
     isDrawing.current = false;
+
+    // Only commit if we have a valid stroke (at least 2 points = 4 coordinates)
+    if (currentPoints.current.length >= 4) {
+      const element: SketchElement = {
+        id: startId.current,
+        type: tool,
+        points: currentPoints.current,
+      };
+      onCommit(element);
+    }
+
+    currentPoints.current = [];
+    startId.current = '';
   };
+
+  const handleMouseLeave = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    // Only end stroke if mouse leaves the stage entirely
+    const stage = e.target.getStage();
+    if (!stage) return;
+    const pos = stage.getPointerPosition();
+    if (!pos || pos.x < 0 || pos.y < 0 || pos.x > stage.width() || pos.y > stage.height()) {
+      handleMouseUp();
+    }
+  };
+
+  // Render committed elements + in-progress stroke
+  const committedLines = elements.map((el) => (
+    <Line
+      key={el.id}
+      points={el.points}
+      stroke="#000000"
+      strokeWidth={2}
+      tension={el.type === 'freehand' ? 0.5 : 0}
+      lineCap="round"
+      lineJoin="round"
+    />
+  ));
+
+  const inProgressLine = isDrawing.current && currentPoints.current.length >= 4 ? (
+    <Line
+      points={currentPoints.current}
+      stroke="#000000"
+      strokeWidth={2}
+      tension={tool === 'freehand' ? 0.5 : 0}
+      lineCap="round"
+      lineJoin="round"
+      opacity={0.8}
+    />
+  ) : null;
 
   return (
     <div className="canvas-container" ref={containerRef}>
@@ -70,22 +136,13 @@ const DrawingCanvas = ({ tool, onClear }: DrawingCanvasProps) => {
           height={dimensions.height}
           className="konva-stage"
           onMouseDown={handleMouseDown}
-          onMousemove={handleMouseMove}
-          onMouseup={handleMouseUp}
-          onMouseLeave={handleMouseUp}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseLeave}
         >
           <Layer>
-            {elements.map((el) => (
-              <Line
-                key={el.id}
-                points={el.points}
-                stroke="#000000"
-                strokeWidth={2}
-                tension={el.type === 'freehand' ? 0.5 : 0}
-                lineCap="round"
-                lineJoin="round"
-              />
-            ))}
+            {committedLines}
+            {inProgressLine}
           </Layer>
         </Stage>
       )}

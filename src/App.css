@@ -27,6 +27,8 @@
   display: flex;
   gap: 0.5rem;
   margin-top: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .toolbar button {
@@ -40,14 +42,25 @@
   transition: background-color 0.2s;
 }
 
-.toolbar button:hover {
+.toolbar button:hover:not(:disabled) {
   background-color: var(--color-bg);
+}
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .toolbar button.active {
   background-color: var(--color-primary);
   color: white;
   border-color: var(--color-primary);
+}
+
+.toolbar-divider {
+  width: 1px;
+  background-color: var(--color-border);
+  margin: 0 0.25rem;
 }
 
 .app-main {
