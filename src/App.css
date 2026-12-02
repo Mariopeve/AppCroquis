@@ -23,28 +23,45 @@
   font-size: 1.1rem;
 }
 
+.toolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.toolbar button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.2s;
+}
+
+.toolbar button:hover {
+  background-color: var(--color-bg);
+}
+
+.toolbar button.active {
+  background-color: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+
 .app-main {
   flex: 1;
   padding: 2rem;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
-.canvas-placeholder {
-  background-color: var(--color-surface);
-  border: 2px dashed var(--color-border);
-  border-radius: 8px;
-  padding: 4rem 6rem;
-  text-align: center;
-  color: var(--color-text-muted);
+.canvas-container {
+  width: 100%;
+  height: 100%;
   min-width: 600px;
   min-height: 400px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.canvas-placeholder p {
-  font-size: 1.2rem;
 }
