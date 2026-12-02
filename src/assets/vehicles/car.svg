@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 220">
+  <g fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Tires -->
+    <path d="M22 48 Q13 48 13 59 L13 78 Q13 84 22 84 L27 81 L27 52 Z"/>
+    <path d="M98 48 Q107 48 107 59 L107 78 Q107 84 98 84 L93 81 L93 52 Z"/>
+    <path d="M22 139 Q13 139 13 150 L13 169 Q13 175 22 175 L27 172 L27 143 Z"/>
+    <path d="M98 139 Q107 139 107 150 L107 169 Q107 175 98 175 L93 172 L93 143 Z"/>
+    <!-- Body -->
+    <path d="M34 14
+             Q60 4 86 14
+             Q94 18 97 31
+             L102 57
+             L102 164
+             Q101 185 89 198
+             Q60 211 31 198
+             Q19 185 18 164
+             L18 57
+             L23 31
+             Q26 18 34 14 Z"/>
+    <!-- Front windshield and hood -->
+    <path d="M29 43 Q60 32 91 43 L87 72 Q60 80 33 72 Z"/>
+    <path d="M30 28 Q60 19 90 28"/>
+    <!-- Cabin / side windows -->
+    <path d="M29 83 Q60 89 91 83 L91 132 Q60 126 29 132 Z"/>
+    <path d="M29 83 L29 132 M91 83 L91 132"/>
+    <!-- Rear windshield and trunk -->
+    <path d="M33 145 Q60 138 87 145 L92 170 Q60 183 28 170 Z"/>
+    <path d="M31 190 Q60 199 89 190"/>
+    <!-- Mirrors -->
+    <path d="M18 65 L9 61 M102 65 L111 61"/>
+  </g>
+</svg>

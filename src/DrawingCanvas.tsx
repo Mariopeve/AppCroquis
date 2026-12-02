@@ -1,26 +1,31 @@
 import { useRef, useLayoutEffect, useState, useEffect } from 'react';
-import { Stage, Layer, Line } from 'react-konva';
+import { Stage, Layer, Line, Path, Group } from 'react-konva';
 import Konva from 'konva';
+import {
+  VehicleType,
+  VehicleElement,
+  StrokeElement,
+  SketchElement,
+  vehiclePathsMap,
+  vehicleDefaultDimensions,
+} from './assets/vehiclePaths';
 import './DrawingCanvas.css';
 
-export type Tool = 'freehand' | 'line';
+export type Tool = 'freehand' | 'line' | 'vehicle';
 
-export interface SketchElement {
-  id: string;
-  type: Tool;
-  points: number[];
-}
+export type { VehicleType, VehicleElement, StrokeElement, SketchElement };
+export { vehiclePathsMap, vehicleDefaultDimensions };
 
 interface DrawingCanvasProps {
   elements: SketchElement[];
   tool: Tool;
+  selectedVehicleType: VehicleType | null;
   onCommit: (element: SketchElement) => void;
 }
 
-const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
+const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: DrawingCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  // Local state for in-progress preview - triggers re-renders during drawing
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
   const isDrawing = useRef(false);
   const currentPoints = useRef<number[]>([]);
@@ -46,16 +51,14 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
     return () => observer.disconnect();
   }, []);
 
-  // Internal commit logic - shared by Konva mouseup and global mouseup
   const commitDrawing = () => {
     if (!isDrawing.current) return;
     isDrawing.current = false;
 
-    // Only commit if we have a valid stroke (at least 2 points = 4 coordinates)
     if (currentPoints.current.length >= 4) {
-      const element: SketchElement = {
+      const element: StrokeElement = {
         id: startId.current,
-        type: tool,
+        type: tool as 'freehand' | 'line',
         points: currentPoints.current,
       };
       onCommit(element);
@@ -67,7 +70,6 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
     detachGlobalMouseUp();
   };
 
-  // Global mouseup handler to commit when mouse is released anywhere while drawing
   const attachGlobalMouseUp = () => {
     if (globalMouseUpRef.current) return;
     const handler = () => {
@@ -86,7 +88,6 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
     }
   };
 
-  // Escape key to cancel drawing
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isDrawing.current) {
@@ -106,15 +107,33 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
     detachGlobalMouseUp();
   };
 
-  const handleMouseDown = (_e: Konva.KonvaEventObject<MouseEvent>) => {
+  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     // Only start drawing on the stage background, not on existing shapes
-    if (_e.target !== _e.target.getStage()) return;
+    if (e.target !== e.target.getStage()) return;
 
-    isDrawing.current = true;
-    const stage = _e.target.getStage();
+    const stage = e.target.getStage();
     const pos = stage.getPointerPosition();
     if (!pos) return;
 
+    if (tool === 'vehicle' && selectedVehicleType) {
+      // Place vehicle at click position
+      const defaults = vehicleDefaultDimensions[selectedVehicleType];
+      const vehicleElement: VehicleElement = {
+        id: crypto.randomUUID(),
+        type: 'vehicle',
+        vehicleType: selectedVehicleType,
+        x: pos.x,
+        y: pos.y,
+        width: defaults.width,
+        height: defaults.height,
+        rotation: 0,
+      };
+      onCommit(vehicleElement);
+      return;
+    }
+
+    // Freehand or line drawing
+    isDrawing.current = true;
     currentPoints.current = [pos.x, pos.y];
     setInProgressPoints([pos.x, pos.y]);
     startId.current = crypto.randomUUID();
@@ -133,7 +152,6 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
       currentPoints.current = [...currentPoints.current, pos.x, pos.y];
       setInProgressPoints(currentPoints.current);
     } else if (tool === 'line') {
-      // For lines, keep only start point and current point
       currentPoints.current = [
         currentPoints.current[0],
         currentPoints.current[1],
@@ -142,7 +160,6 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
       ];
       setInProgressPoints(currentPoints.current);
     }
-    // State update above triggers re-render for live preview
   };
 
   const handleMouseUp = (_e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -152,24 +169,70 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
   const handleMouseLeave = () => {
     // When mouse leaves the stage, do NOT auto-commit.
     // The global mouseup handler will handle commit when the button is released.
-    // We just stop receiving mousemove events until mouse re-enters.
   };
 
-  // Render committed elements + in-progress stroke
-  const committedLines = elements.map((el) => (
-    <Line
-      key={el.id}
-      points={el.points}
-      stroke="#000000"
-      strokeWidth={2}
-      tension={el.type === 'freehand' ? 0.5 : 0}
-      lineCap="round"
-      lineJoin="round"
-    />
-  ));
+  // Render committed elements
+  const committedElements = elements.map((el) => {
+    if (el.type === 'freehand' || el.type === 'line') {
+      return (
+        <Line
+          key={el.id}
+          points={el.points}
+          stroke="#000000"
+          strokeWidth={2}
+          tension={el.type === 'freehand' ? 0.5 : 0}
+          lineCap="round"
+          lineJoin="round"
+        />
+      );
+    }
 
-  // Show preview from first valid movement for freehand (2 coords = 1 point),
-  // and from first movement for line (4 coords = 2 points)
+    if (el.type === 'vehicle') {
+      const pathData = vehiclePathsMap[el.vehicleType];
+      if (!pathData) return null;
+
+      const { paths, viewBox } = pathData;
+      const scaleX = el.width / viewBox.width;
+      const scaleY = el.height / viewBox.height;
+
+      // SVG coordinates: origin at top-left, Y down
+      // Vehicle element: x,y is center, rotation 0 = pointing up (negative Y)
+      // We need to center the SVG at (0,0) then apply scale, rotation, and translation
+      const svgCenterX = viewBox.width / 2;
+      const svgCenterY = viewBox.height / 2;
+
+      return (
+        <Group
+          key={el.id}
+          x={el.x}
+          y={el.y}
+          rotation={el.rotation * (180 / Math.PI)}
+          offsetX={0}
+          offsetY={0}
+        >
+          {paths.map((pathD: string, index: number) => (
+            <Path
+              key={index}
+              data={pathD}
+              stroke="#000000"
+              strokeWidth={2}
+              fillEnabled={false}
+              lineCap="round"
+              lineJoin="round"
+              scaleX={scaleX}
+              scaleY={scaleY}
+              offsetX={svgCenterX}
+              offsetY={svgCenterY}
+            />
+          ))}
+        </Group>
+      );
+    }
+
+    return null;
+  });
+
+  // Show preview for freehand/line drawing
   const minCoords = tool === 'freehand' ? 2 : 4;
   const inProgressLine = isDrawing.current && inProgressPoints.length >= minCoords ? (
     <Line
@@ -196,7 +259,7 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
           onMouseLeave={handleMouseLeave}
         >
           <Layer>
-            {committedLines}
+            {committedElements}
             {inProgressLine}
           </Layer>
         </Stage>

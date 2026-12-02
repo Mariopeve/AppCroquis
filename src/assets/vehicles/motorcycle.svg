@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 240">
+  <g fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Front wheel -->
+    <path d="M60 7 C49 7 44 17 44 31 L44 43 C44 56 50 64 60 64 C70 64 76 56 76 43 L76 31 C76 17 71 7 60 7 Z"/>
+    <path d="M60 13 L60 58"/>
+    <!-- Handlebars and forks -->
+    <path d="M38 52 Q60 59 82 52"/>
+    <path d="M39 49 L31 42 M81 49 L89 42"/>
+    <path d="M47 57 L51 83 M73 57 L69 83"/>
+    <!-- Fuel tank -->
+    <path d="M43 78 Q60 68 77 78 L82 105 Q80 119 60 122 Q40 119 38 105 Z"/>
+    <!-- Seat -->
+    <path d="M47 125 Q60 119 73 125 L72 157 Q60 165 48 157 Z"/>
+    <!-- Rear body / fender -->
+    <path d="M43 158 Q60 166 77 158 L73 179 Q60 188 47 179 Z"/>
+    <!-- Engine -->
+    <path d="M42 111 L34 132 L39 153 L51 158 L60 148 L69 158 L81 153 L86 132 L78 111"/>
+    <path d="M47 132 L73 132 M48 144 L72 144"/>
+    <!-- Rear wheel -->
+    <path d="M60 176 C50 176 45 185 45 199 L45 211 C45 225 51 233 60 233 C69 233 75 225 75 211 L75 199 C75 185 70 176 60 176 Z"/>
+    <path d="M60 182 L60 227"/>
+  </g>
+</svg>

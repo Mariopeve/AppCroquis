@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 260">
+  <g fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rear wheels -->
+    <path d="M19 54 Q10 54 10 65 L10 82 Q10 89 19 89 L25 85 L25 58 Z"/>
+    <path d="M121 54 Q130 54 130 65 L130 82 Q130 89 121 89 L115 85 L115 58 Z"/>
+    <path d="M19 171 Q10 171 10 182 L10 199 Q10 206 19 206 L25 202 L25 175 Z"/>
+    <path d="M121 171 Q130 171 130 182 L130 199 Q130 206 121 206 L115 202 L115 175 Z"/>
+    <!-- Cargo box -->
+    <path d="M30 8 Q70 3 110 8 Q117 10 117 19 L117 151 Q117 160 108 162 L32 162 Q23 160 23 151 L23 19 Q23 10 30 8 Z"/>
+    <path d="M31 20 L109 20 L109 146 L31 146 Z"/>
+    <!-- Cargo roof seam / simple panel -->
+    <path d="M31 31 L109 31"/>
+    <path d="M31 136 L109 136"/>
+    <!-- Cab -->
+    <path d="M29 166 Q70 158 111 166 L119 181 L119 225 Q117 240 103 245 L37 245 Q23 240 21 225 L21 181 Z"/>
+    <!-- Windshield -->
+    <path d="M32 177 Q70 169 108 177 L103 201 Q70 207 37 201 Z"/>
+    <!-- Cab roof / side windows -->
+    <path d="M29 209 Q70 216 111 209 L107 229 Q70 238 33 229 Z"/>
+    <!-- Mirrors -->
+    <path d="M21 184 L11 179 L11 194 L22 198 M119 184 L129 179 L129 194 L118 198"/>
+    <!-- Front bumper -->
+    <path d="M39 239 L101 239"/>
+  </g>
+</svg>

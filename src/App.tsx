@@ -1,10 +1,11 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useHistory } from './useHistory';
-import DrawingCanvas, { SketchElement, Tool } from './DrawingCanvas';
+import DrawingCanvas, { SketchElement, Tool, VehicleType } from './DrawingCanvas';
 import './App.css';
 
 function App() {
   const [tool, setTool] = useState<Tool>('freehand');
+  const [selectedVehicleType, setSelectedVehicleType] = useState<VehicleType | null>('car');
 
   // History hook manages the committed drawing elements
   const { state: elements, push, undo, redo, canUndo, canRedo } = useHistory<SketchElement[]>([]);
@@ -54,6 +55,14 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [undo, redo]);
 
+  const vehicleTypes: VehicleType[] = ['car', 'bus', 'motorcycle', 'truck'];
+  const vehicleLabels: Record<VehicleType, string> = {
+    car: 'Turismo',
+    bus: 'Autobús',
+    motorcycle: 'Motocicleta',
+    truck: 'Camión',
+  };
+
   return (
     <div className="app">
       <header className="app-header">
@@ -77,6 +86,23 @@ function App() {
             >
               Línea
             </button>
+          </div>
+          <div className="toolbar-divider" aria-hidden="true" />
+          <div className="toolbar-group">
+            {vehicleTypes.map((vType) => (
+              <button
+                key={vType}
+                className={tool === 'vehicle' && selectedVehicleType === vType ? 'active' : ''}
+                onClick={() => {
+                  setTool('vehicle');
+                  setSelectedVehicleType(vType);
+                }}
+                title={vehicleLabels[vType]}
+                aria-pressed={tool === 'vehicle' && selectedVehicleType === vType}
+              >
+                {vehicleLabels[vType]}
+              </button>
+            ))}
           </div>
           <div className="toolbar-divider" aria-hidden="true" />
           <div className="toolbar-group">
@@ -112,6 +138,7 @@ function App() {
         <DrawingCanvas
           elements={elements}
           tool={tool}
+          selectedVehicleType={selectedVehicleType}
           onCommit={handleCommit}
         />
       </main>
