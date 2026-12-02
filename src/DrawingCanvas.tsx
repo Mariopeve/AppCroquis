@@ -1,4 +1,4 @@
-import { useRef, useLayoutEffect, useState } from 'react';
+import { useRef, useLayoutEffect, useState, useEffect } from 'react';
 import { Stage, Layer, Line } from 'react-konva';
 import Konva from 'konva';
 import './DrawingCanvas.css';
@@ -20,9 +20,12 @@ interface DrawingCanvasProps {
 const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  // Local state for in-progress preview - triggers re-renders during drawing
+  const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
   const isDrawing = useRef(false);
   const currentPoints = useRef<number[]>([]);
   const startId = useRef<string>('');
+  const globalMouseUpRef = useRef<((e: MouseEvent) => void) | null>(null);
 
   useLayoutEffect(() => {
     const updateDimensions = () => {
@@ -43,43 +46,8 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
     return () => observer.disconnect();
   }, []);
 
-  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    // Only start drawing on the stage background, not on existing shapes
-    if (e.target !== e.target.getStage()) return;
-
-    isDrawing.current = true;
-    const stage = e.target.getStage();
-    const pos = stage.getPointerPosition();
-    if (!pos) return;
-
-    currentPoints.current = [pos.x, pos.y];
-    startId.current = crypto.randomUUID();
-  };
-
-  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (!isDrawing.current) return;
-
-    const stage = e.target.getStage();
-    if (!stage) return;
-    const pos = stage.getPointerPosition();
-    if (!pos) return;
-
-    if (tool === 'freehand') {
-      currentPoints.current = [...currentPoints.current, pos.x, pos.y];
-    } else if (tool === 'line') {
-      // For lines, keep only start point and current point
-      currentPoints.current = [
-        currentPoints.current[0],
-        currentPoints.current[1],
-        pos.x,
-        pos.y,
-      ];
-    }
-    // Force re-render to show the in-progress stroke
-    // We don't update parent state here - only local ref
-  };
-
-  const handleMouseUp = () => {
+  // Internal commit logic - shared by Konva mouseup and global mouseup
+  const commitDrawing = () => {
     if (!isDrawing.current) return;
     isDrawing.current = false;
 
@@ -95,16 +63,96 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
 
     currentPoints.current = [];
     startId.current = '';
+    setInProgressPoints([]);
+    detachGlobalMouseUp();
   };
 
-  const handleMouseLeave = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    // Only end stroke if mouse leaves the stage entirely
+  // Global mouseup handler to commit when mouse is released anywhere while drawing
+  const attachGlobalMouseUp = () => {
+    if (globalMouseUpRef.current) return;
+    const handler = () => {
+      if (isDrawing.current) {
+        commitDrawing();
+      }
+    };
+    window.addEventListener('mouseup', handler);
+    globalMouseUpRef.current = handler;
+  };
+
+  const detachGlobalMouseUp = () => {
+    if (globalMouseUpRef.current) {
+      window.removeEventListener('mouseup', globalMouseUpRef.current);
+      globalMouseUpRef.current = null;
+    }
+  };
+
+  // Escape key to cancel drawing
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isDrawing.current) {
+        cancelDrawing();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const cancelDrawing = () => {
+    if (!isDrawing.current) return;
+    isDrawing.current = false;
+    currentPoints.current = [];
+    startId.current = '';
+    setInProgressPoints([]);
+    detachGlobalMouseUp();
+  };
+
+  const handleMouseDown = (_e: Konva.KonvaEventObject<MouseEvent>) => {
+    // Only start drawing on the stage background, not on existing shapes
+    if (_e.target !== _e.target.getStage()) return;
+
+    isDrawing.current = true;
+    const stage = _e.target.getStage();
+    const pos = stage.getPointerPosition();
+    if (!pos) return;
+
+    currentPoints.current = [pos.x, pos.y];
+    setInProgressPoints([pos.x, pos.y]);
+    startId.current = crypto.randomUUID();
+    attachGlobalMouseUp();
+  };
+
+  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (!isDrawing.current) return;
+
     const stage = e.target.getStage();
     if (!stage) return;
     const pos = stage.getPointerPosition();
-    if (!pos || pos.x < 0 || pos.y < 0 || pos.x > stage.width() || pos.y > stage.height()) {
-      handleMouseUp();
+    if (!pos) return;
+
+    if (tool === 'freehand') {
+      currentPoints.current = [...currentPoints.current, pos.x, pos.y];
+      setInProgressPoints(currentPoints.current);
+    } else if (tool === 'line') {
+      // For lines, keep only start point and current point
+      currentPoints.current = [
+        currentPoints.current[0],
+        currentPoints.current[1],
+        pos.x,
+        pos.y,
+      ];
+      setInProgressPoints(currentPoints.current);
     }
+    // State update above triggers re-render for live preview
+  };
+
+  const handleMouseUp = (_e: Konva.KonvaEventObject<MouseEvent>) => {
+    commitDrawing();
+  };
+
+  const handleMouseLeave = () => {
+    // When mouse leaves the stage, do NOT auto-commit.
+    // The global mouseup handler will handle commit when the button is released.
+    // We just stop receiving mousemove events until mouse re-enters.
   };
 
   // Render committed elements + in-progress stroke
@@ -120,9 +168,12 @@ const DrawingCanvas = ({ elements, tool, onCommit }: DrawingCanvasProps) => {
     />
   ));
 
-  const inProgressLine = isDrawing.current && currentPoints.current.length >= 4 ? (
+  // Show preview from first valid movement for freehand (2 coords = 1 point),
+  // and from first movement for line (4 coords = 2 points)
+  const minCoords = tool === 'freehand' ? 2 : 4;
+  const inProgressLine = isDrawing.current && inProgressPoints.length >= minCoords ? (
     <Line
-      points={currentPoints.current}
+      points={inProgressPoints}
       stroke="#000000"
       strokeWidth={2}
       tension={tool === 'freehand' ? 0.5 : 0}

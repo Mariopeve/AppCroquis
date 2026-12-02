@@ -58,36 +58,54 @@ function App() {
     <div className="app">
       <header className="app-header">
         <h1>CroquisPR</h1>
-        <p>Traffic Accident Sketch Application</p>
+        <p>Aplicación para croquis de accidentes de tráfico</p>
         <div className="toolbar">
-          <button
-            className={tool === 'freehand' ? 'active' : ''}
-            onClick={() => setTool('freehand')}
-          >
-            Freehand
-          </button>
-          <button
-            className={tool === 'line' ? 'active' : ''}
-            onClick={() => setTool('line')}
-          >
-            Line
-          </button>
-          <button onClick={handleClear}>Clear</button>
-          <div className="toolbar-divider" />
-          <button
-            onClick={undo}
-            disabled={!canUndo}
-            title="Undo (Ctrl+Z)"
-          >
-            Undo
-          </button>
-          <button
-            onClick={redo}
-            disabled={!canRedo}
-            title="Redo (Ctrl+Shift+Z / Ctrl+Y)"
-          >
-            Redo
-          </button>
+          <div className="toolbar-group">
+            <button
+              className={tool === 'freehand' ? 'active' : ''}
+              onClick={() => setTool('freehand')}
+              title="Trazado libre"
+              aria-pressed={tool === 'freehand'}
+            >
+              Trazado libre
+            </button>
+            <button
+              className={tool === 'line' ? 'active' : ''}
+              onClick={() => setTool('line')}
+              title="Línea recta"
+              aria-pressed={tool === 'line'}
+            >
+              Línea
+            </button>
+          </div>
+          <div className="toolbar-divider" aria-hidden="true" />
+          <div className="toolbar-group">
+            <button
+              onClick={handleClear}
+              title="Limpiar lienzo"
+            >
+              Limpiar lienzo
+            </button>
+          </div>
+          <div className="toolbar-divider" aria-hidden="true" />
+          <div className="toolbar-group">
+            <button
+              onClick={undo}
+              disabled={!canUndo}
+              title="Deshacer (Ctrl+Z)"
+              aria-label="Deshacer"
+            >
+              Deshacer
+            </button>
+            <button
+              onClick={redo}
+              disabled={!canRedo}
+              title="Rehacer (Ctrl+Shift+Z / Ctrl+Y)"
+              aria-label="Rehacer"
+            >
+              Rehacer
+            </button>
+          </div>
         </div>
       </header>
       <main className="app-main">
