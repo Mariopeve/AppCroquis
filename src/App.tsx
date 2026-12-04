@@ -6,14 +6,25 @@ import './App.css';
 function App() {
   const [tool, setTool] = useState<Tool>('freehand');
   const [selectedVehicleType, setSelectedVehicleType] = useState<VehicleType | null>('car');
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
 
   // History hook manages the committed drawing elements
   const { state: elements, push, undo, redo, canUndo, canRedo } = useHistory<SketchElement[]>([]);
 
-  // Commit a completed stroke from DrawingCanvas
-  const handleCommit = useCallback((element: SketchElement) => {
-    push((prev) => [...prev, element]);
+  // Commit a completed stroke or update from DrawingCanvas (creates history entry)
+  const handleCommit = useCallback((element: SketchElement | ((prev: SketchElement[]) => SketchElement[])) => {
+    push((prev) => {
+      if (typeof element === 'function') {
+        return element(prev);
+      }
+      return [...prev, element];
+    });
   }, [push]);
+
+  // Selection callback - does not create history entries
+  const handleSelectVehicle = useCallback((id: string | null) => {
+    setSelectedVehicleId(id);
+  }, []);
 
   // Clear canvas - creates a history entry (only if not already empty)
   const handleClear = useCallback(() => {
@@ -139,6 +150,8 @@ function App() {
           elements={elements}
           tool={tool}
           selectedVehicleType={selectedVehicleType}
+          selectedVehicleId={selectedVehicleId}
+          onSelectVehicle={handleSelectVehicle}
           onCommit={handleCommit}
         />
       </main>

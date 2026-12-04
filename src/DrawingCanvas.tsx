@@ -1,5 +1,5 @@
 import { useRef, useLayoutEffect, useState, useEffect } from 'react';
-import { Stage, Layer, Line, Path, Group } from 'react-konva';
+import { Stage, Layer, Line, Path, Group, Rect } from 'react-konva';
 import Konva from 'konva';
 import {
   VehicleType,
@@ -20,17 +20,30 @@ interface DrawingCanvasProps {
   elements: SketchElement[];
   tool: Tool;
   selectedVehicleType: VehicleType | null;
-  onCommit: (element: SketchElement) => void;
+  selectedVehicleId: string | null;
+  onSelectVehicle: (id: string | null) => void;
+  onCommit: (element: SketchElement | ((prev: SketchElement[]) => SketchElement[])) => void;
 }
 
-const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: DrawingCanvasProps) => {
+const DrawingCanvas = ({
+  elements,
+  tool,
+  selectedVehicleType,
+  selectedVehicleId,
+  onSelectVehicle,
+  onCommit,
+}: DrawingCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
   const isDrawing = useRef(false);
   const currentPoints = useRef<number[]>([]);
   const startId = useRef<string>('');
-  const globalMouseUpRef = useRef<((e: MouseEvent) => void) | null>(null);
+
+  // Drag state for native Konva dragging
+  const draggingVehicleId = useRef<string | null>(null);
+  const originalPosition = useRef<{ x: number; y: number } | null>(null);
+  const dragCancelled = useRef(false);
 
   useLayoutEffect(() => {
     const updateDimensions = () => {
@@ -67,31 +80,80 @@ const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: Drawin
     currentPoints.current = [];
     startId.current = '';
     setInProgressPoints([]);
-    detachGlobalMouseUp();
   };
 
-  const attachGlobalMouseUp = () => {
-    if (globalMouseUpRef.current) return;
-    const handler = () => {
-      if (isDrawing.current) {
-        commitDrawing();
-      }
-    };
-    window.addEventListener('mouseup', handler);
-    globalMouseUpRef.current = handler;
+  const handleDragStart = (e: Konva.KonvaEventObject<DragEvent>) => {
+    const node = e.target;
+    const vehicleId = node.id();
+    draggingVehicleId.current = vehicleId;
+    dragCancelled.current = false;
+    originalPosition.current = { x: node.x(), y: node.y() };
+    onSelectVehicle(vehicleId);
   };
 
-  const detachGlobalMouseUp = () => {
-    if (globalMouseUpRef.current) {
-      window.removeEventListener('mouseup', globalMouseUpRef.current);
-      globalMouseUpRef.current = null;
+  const handleDragEnd = (e: Konva.KonvaEventObject<DragEvent>) => {
+    if (!draggingVehicleId.current || !originalPosition.current || dragCancelled.current) {
+      draggingVehicleId.current = null;
+      originalPosition.current = null;
+      dragCancelled.current = false;
+      return;
     }
+
+    const node = e.target;
+    const finalX = node.x();
+    const finalY = node.y();
+    const originalX = originalPosition.current.x;
+    const originalY = originalPosition.current.y;
+
+    // Only create history if position actually changed
+    if (finalX !== originalX || finalY !== originalY) {
+      onCommit((prev) =>
+        prev.map((el: SketchElement) =>
+          el.id === draggingVehicleId.current
+            ? { ...el as VehicleElement, x: finalX, y: finalY }
+            : el
+        )
+      );
+    }
+
+    // Clean up drag state - keep selection active
+    draggingVehicleId.current = null;
+    originalPosition.current = null;
+    dragCancelled.current = false;
+  };
+
+  const cancelDrag = () => {
+    if (!draggingVehicleId.current || !originalPosition.current) return;
+
+    // Find the vehicle node through the stage
+    const container = containerRef.current;
+    if (container) {
+      const stage = container.querySelector('.konva-stage');
+      if (stage && (stage as any).__konvaStage) {
+        const konvaStage = (stage as any).__konvaStage;
+        const node = konvaStage.findOne(`#${draggingVehicleId.current}`);
+        if (node) {
+          node.stopDrag();
+          node.x(originalPosition.current.x);
+          node.y(originalPosition.current.y);
+          node.getLayer()?.batchDraw();
+        }
+      }
+    }
+
+    dragCancelled.current = true;
+    draggingVehicleId.current = null;
+    originalPosition.current = null;
   };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isDrawing.current) {
-        cancelDrawing();
+      if (e.key === 'Escape') {
+        if (isDrawing.current) {
+          cancelDrawing();
+        } else if (draggingVehicleId.current) {
+          cancelDrag();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -104,16 +166,43 @@ const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: Drawin
     currentPoints.current = [];
     startId.current = '';
     setInProgressPoints([]);
-    detachGlobalMouseUp();
   };
 
   const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    // Only start drawing on the stage background, not on existing shapes
-    if (e.target !== e.target.getStage()) return;
-
     const stage = e.target.getStage();
-    const pos = stage.getPointerPosition();
-    if (!pos) return;
+    const pos = stage?.getPointerPosition();
+    if (!pos || !stage) return;
+
+    // First, check if click hit a vehicle (via hit area)
+    // This works regardless of active tool
+    const target = stage.getIntersection(pos);
+    let vehicleId: string | null = null;
+
+    if (target) {
+      // Walk up the ancestor chain to find a Group with a vehicle ID
+      let node: Konva.Node | undefined = target;
+      while (node) {
+        const nodeId = node.id();
+        if (nodeId && elements.some((el) => el.type === 'vehicle' && el.id === nodeId)) {
+          vehicleId = nodeId;
+          break;
+        }
+        const parent = node.getParent();
+        node = parent ?? undefined;
+      }
+    }
+
+    if (vehicleId) {
+      // Clicked a vehicle: select it (native dragging will handle movement)
+      onSelectVehicle(vehicleId);
+      return;
+    }
+
+    // Clicked empty canvas: clear selection, then proceed with tool behavior
+    onSelectVehicle(null);
+
+    // Only start drawing/placement on the stage background, not on existing shapes
+    if (e.target !== e.target.getStage()) return;
 
     if (tool === 'vehicle' && selectedVehicleType) {
       // Place vehicle at click position
@@ -137,16 +226,17 @@ const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: Drawin
     currentPoints.current = [pos.x, pos.y];
     setInProgressPoints([pos.x, pos.y]);
     startId.current = crypto.randomUUID();
-    attachGlobalMouseUp();
   };
 
   const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (!isDrawing.current) return;
-
     const stage = e.target.getStage();
     if (!stage) return;
     const pos = stage.getPointerPosition();
     if (!pos) return;
+
+    // Handle drawing (only if not dragging a vehicle)
+    if (draggingVehicleId.current) return;
+    if (!isDrawing.current) return;
 
     if (tool === 'freehand') {
       currentPoints.current = [...currentPoints.current, pos.x, pos.y];
@@ -163,11 +253,12 @@ const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: Drawin
   };
 
   const handleMouseUp = (_e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (!isDrawing.current) return;
     commitDrawing();
   };
 
   const handleMouseLeave = () => {
-    // When mouse leaves the stage, do NOT auto-commit.
+    // When mouse leaves the stage during drawing, do NOT auto-commit.
     // The global mouseup handler will handle commit when the button is released.
   };
 
@@ -200,16 +291,38 @@ const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: Drawin
       // We need to center the SVG at (0,0) then apply scale, rotation, and translation
       const svgCenterX = viewBox.width / 2;
       const svgCenterY = viewBox.height / 2;
+      const isSelected = el.id === selectedVehicleId;
+
+      // Hit area: ~25% larger on each side (1.5x total width/height)
+      const hitWidth = el.width * 1.5;
+      const hitHeight = el.height * 1.5;
 
       return (
         <Group
           key={el.id}
+          id={el.id}
           x={el.x}
           y={el.y}
           rotation={el.rotation * (180 / Math.PI)}
           offsetX={0}
           offsetY={0}
+          draggable={true}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onClick={(e) => {
+            e.cancelBubble = true; // Prevent Stage onMouseDown from seeing this
+          }}
         >
+          {/* Invisible hit area - larger than visual bounds for easier selection */}
+          <Rect
+            x={-hitWidth / 2}
+            y={-hitHeight / 2}
+            width={hitWidth}
+            height={hitHeight}
+            fill="transparent"
+            hitStrokeWidth={0}
+            perfectDrawEnabled={false}
+          />
           {paths.map((pathD: string, index: number) => (
             <Path
               key={index}
@@ -225,6 +338,19 @@ const DrawingCanvas = ({ elements, tool, selectedVehicleType, onCommit }: Drawin
               offsetY={svgCenterY}
             />
           ))}
+          {isSelected && (
+            <Rect
+              x={-el.width / 2}
+              y={-el.height / 2}
+              width={el.width}
+              height={el.height}
+              stroke="#D57340"
+              strokeWidth={2}
+              strokeDash={[6, 4]}
+              fillEnabled={false}
+              hitTestFill={false}
+            />
+          )}
         </Group>
       );
     }
