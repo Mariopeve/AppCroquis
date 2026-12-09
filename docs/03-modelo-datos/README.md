@@ -28,7 +28,7 @@ erDiagram
     USUARIO ||--o{ PROYECTO : "es propietario"
     USUARIO ||--o{ CROQUIS : "es propietario"
     PROYECTO |o--o{ CROQUIS : "agrupa (0..N)"
-    
+
     SINIESTRO ||--|| ESCENARIO : "posee (1:1)"
     SINIESTRO ||--o{ VEHICULO : "involucra (1:N)"
     SINIESTRO ||--o{ PERSONA : "involucra (1:N)"
@@ -36,18 +36,18 @@ erDiagram
     SINIESTRO ||--o{ EVIDENCIA : "registra (1:N)"
     SINIESTRO ||--o{ HIPOTESIS : "evalua (1:N)"
     SINIESTRO ||--o{ INFORME : "emite (1:N)"
-    
+
     VEHICULO ||--o{ PERSONA : "transporta (0..1:N)"
     VEHICULO ||--o{ TRAYECTORIA : "sigue (1:N)"
-    
+
     PUNTO_REFERENCIA ||--o{ EVIDENCIA : "acota (1:N)"
     EVIDENCIA ||--o{ ADJUNTO : "documenta (0..1:N)"
     SINIESTRO ||--o{ ADJUNTO : "adjunta (1:N)"
-    
+
     HIPOTESIS ||--o{ TRAYECTORIA : "contiene (1:N)"
     HIPOTESIS ||--o{ CALCULO : "justifica (0..N)"
     EVIDENCIA ||--o{ CALCULO : "alimenta (0..1:N)"
-    
+
     TRAYECTORIA ||--|{ PUNTO_TRAYECTORIA : "compone ordenado (2..N)"
 
     SINIESTRO {

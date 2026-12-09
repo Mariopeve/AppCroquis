@@ -94,6 +94,6 @@ Se ha llevado a cabo una auditoría integral y exhaustiva de toda la documentaci
 
 > [!IMPORTANT]
 > **Dictamen:** **APROBADO CONDICIONADO**.
-> La documentación alcanza un grado de coherencia, solidez y profundidad suficiente para constituir la base de diseño aprobada. No se recomienda reescribir la documentación existente. 
-> 
+> La documentación alcanza un grado de coherencia, solidez y profundidad suficiente para constituir la base de diseño aprobada. No se recomienda reescribir la documentación existente.
+>
 > **Paso sugerido:** Subsanar los 2 hallazgos menores identificados (crear `OP-USU-001`, redactar las fichas breves de `ADR-0003` y `ADR-0009`), obtener la confirmación formal del usuario sobre los requisitos y proceder a la planificación de la implementación técnica cuando se autorice el cambio de fase.
