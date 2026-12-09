@@ -3,10 +3,23 @@
 
 export type VehicleType = 'car' | 'bus' | 'motorcycle' | 'truck';
 
+import { ScenarioType } from './scenarioPaths';
+
 export interface VehicleElement {
   id: string;
   type: 'vehicle';
   vehicleType: VehicleType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+}
+
+export interface ScenarioElement {
+  id: string;
+  type: 'scenario';
+  scenarioType: ScenarioType;
   x: number;
   y: number;
   width: number;
@@ -20,7 +33,7 @@ export interface StrokeElement {
   points: number[];
 }
 
-export type SketchElement = StrokeElement | VehicleElement;
+export type SketchElement = StrokeElement | VehicleElement | ScenarioElement;
 
 export interface VehiclePathData {
   paths: string[];

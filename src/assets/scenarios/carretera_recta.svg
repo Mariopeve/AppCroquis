@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+<title id="title">Carretera recta</title><desc id="desc">Tramo recto de carretera de dos sentidos, con un carril por sentido y línea central discontinua.</desc>
+<style>
+  .edge { fill: none; stroke: #111111; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .center { fill: none; stroke: #111111; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 16 19; }
+</style>
+<path class="edge" d="M0 210 H800 M0 390 H800"/>
+<path class="center" d="M0 300 H800"/>
+</svg>

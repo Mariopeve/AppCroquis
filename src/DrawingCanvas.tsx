@@ -1,25 +1,28 @@
 import { useRef, useLayoutEffect, useState, useEffect } from 'react';
-import { Stage, Layer, Line, Path, Group, Rect } from 'react-konva';
+import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import {
   VehicleType,
   VehicleElement,
+  ScenarioElement,
   StrokeElement,
   SketchElement,
   vehiclePathsMap,
   vehicleDefaultDimensions,
 } from './assets/vehiclePaths';
+import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
 import './DrawingCanvas.css';
 
-export type Tool = 'freehand' | 'line' | 'vehicle';
+export type Tool = 'freehand' | 'line' | 'vehicle' | 'scenario';
 
-export type { VehicleType, VehicleElement, StrokeElement, SketchElement };
-export { vehiclePathsMap, vehicleDefaultDimensions };
+export type { VehicleType, ScenarioType, VehicleElement, ScenarioElement, StrokeElement, SketchElement };
+export { vehiclePathsMap, vehicleDefaultDimensions, scenarioPathsMap };
 
 interface DrawingCanvasProps {
   elements: SketchElement[];
   tool: Tool;
   selectedVehicleType: VehicleType | null;
+  selectedScenarioType: ScenarioType | null;
   selectedVehicleId: string | null;
   onSelectVehicle: (id: string | null) => void;
   onCommit: (element: SketchElement | ((prev: SketchElement[]) => SketchElement[])) => void;
@@ -29,6 +32,7 @@ const DrawingCanvas = ({
   elements,
   tool,
   selectedVehicleType,
+  selectedScenarioType,
   selectedVehicleId,
   onSelectVehicle,
   onCommit,
@@ -36,6 +40,27 @@ const DrawingCanvas = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
+  const [scenarioImages, setScenarioImages] = useState<Record<string, HTMLImageElement>>({});
+
+  // Load scenario SVG images
+  useEffect(() => {
+    const images: Record<string, HTMLImageElement> = {};
+    let loadedCount = 0;
+    const types = Object.keys(scenarioPathsMap) as ScenarioType[];
+
+    types.forEach((type) => {
+      const img = new window.Image();
+      img.src = scenarioPathsMap[type].url;
+      img.onload = () => {
+        images[type] = img;
+        loadedCount++;
+        if (loadedCount === types.length) {
+          setScenarioImages(images);
+        }
+      };
+    });
+  }, []);
+
   const isDrawing = useRef(false);
   const currentPoints = useRef<number[]>([]);
   const startId = useRef<string>('');
@@ -44,6 +69,22 @@ const DrawingCanvas = ({
   const draggingVehicleId = useRef<string | null>(null);
   const originalPosition = useRef<{ x: number; y: number } | null>(null);
   const dragCancelled = useRef(false);
+
+  // Live drag positions for button synchronization
+  const dragPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+
+  // Wheel gesture state machine
+  const wheelStateRef = useRef<'idle' | 'accumulating' | 'locked'>('idle');
+  const wheelAccumulatorRef = useRef<number>(0);
+  const wheelGestureTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Constants
+  const ROTATION_STEP = Math.PI / 2; // 90° in radians
+  const BUTTON_SIZE = 28;
+  const BUTTON_GAP = 6;
+  const BUTTON_OFFSET = 8;
+  const WHEEL_THRESHOLD = 80;
+  const GESTURE_TIMEOUT = 300;
 
   useLayoutEffect(() => {
     const updateDimensions = () => {
@@ -88,7 +129,15 @@ const DrawingCanvas = ({
     draggingVehicleId.current = vehicleId;
     dragCancelled.current = false;
     originalPosition.current = { x: node.x(), y: node.y() };
+    // Initialize live position
+    dragPositionsRef.current.set(vehicleId, { x: node.x(), y: node.y() });
     onSelectVehicle(vehicleId);
+  };
+
+  const handleDragMove = (e: Konva.KonvaEventObject<DragEvent>) => {
+    const node = e.target;
+    const vehicleId = node.id();
+    dragPositionsRef.current.set(vehicleId, { x: node.x(), y: node.y() });
   };
 
   const handleDragEnd = (e: Konva.KonvaEventObject<DragEvent>) => {
@@ -110,13 +159,14 @@ const DrawingCanvas = ({
       onCommit((prev) =>
         prev.map((el: SketchElement) =>
           el.id === draggingVehicleId.current
-            ? { ...el as VehicleElement, x: finalX, y: finalY }
+            ? { ...el, x: finalX, y: finalY } as any
             : el
         )
       );
     }
 
     // Clean up drag state - keep selection active
+    dragPositionsRef.current.delete(draggingVehicleId.current);
     draggingVehicleId.current = null;
     originalPosition.current = null;
     dragCancelled.current = false;
@@ -125,7 +175,6 @@ const DrawingCanvas = ({
   const cancelDrag = () => {
     if (!draggingVehicleId.current || !originalPosition.current) return;
 
-    // Find the vehicle node through the stage
     const container = containerRef.current;
     if (container) {
       const stage = container.querySelector('.konva-stage');
@@ -141,9 +190,171 @@ const DrawingCanvas = ({
       }
     }
 
+    dragPositionsRef.current.delete(draggingVehicleId.current);
     dragCancelled.current = true;
     draggingVehicleId.current = null;
     originalPosition.current = null;
+  };
+
+  // Wheel gesture helpers
+  const clearGestureTimeout = () => {
+    if (wheelGestureTimeoutRef.current) {
+      clearTimeout(wheelGestureTimeoutRef.current);
+      wheelGestureTimeoutRef.current = null;
+    }
+  };
+
+  const resetWheelState = () => {
+    clearGestureTimeout();
+    wheelStateRef.current = 'idle';
+    wheelAccumulatorRef.current = 0;
+  };
+
+  const checkThresholdAndFire = (id: string, direction: number) => {
+    rotateObject(id, direction * ROTATION_STEP);
+    wheelStateRef.current = 'locked';
+    wheelAccumulatorRef.current = 0;
+    clearGestureTimeout();
+    wheelGestureTimeoutRef.current = setTimeout(() => {
+      resetWheelState();
+    }, GESTURE_TIMEOUT);
+  };
+
+  const handleWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
+    // Ignore during drag
+    if (draggingVehicleId.current) return;
+
+    // No object selected -> allow normal scroll
+    if (!selectedVehicleId) return;
+
+    const nativeEvent = e.evt;
+
+    // Always preventDefault when object selected + pointer over canvas
+    nativeEvent.preventDefault();
+
+    switch (wheelStateRef.current) {
+      case 'idle': {
+        wheelStateRef.current = 'accumulating';
+        wheelAccumulatorRef.current = nativeEvent.deltaY;
+
+        clearGestureTimeout();
+        wheelGestureTimeoutRef.current = setTimeout(() => {
+          resetWheelState();
+        }, GESTURE_TIMEOUT);
+
+        // Check threshold immediately for conventional mouse wheels
+        if (Math.abs(wheelAccumulatorRef.current) >= WHEEL_THRESHOLD) {
+          const direction = wheelAccumulatorRef.current < 0 ? 1 : -1;
+          checkThresholdAndFire(selectedVehicleId, direction);
+        }
+        break;
+      }
+
+      case 'accumulating': {
+        wheelAccumulatorRef.current += nativeEvent.deltaY;
+
+        clearGestureTimeout();
+        wheelGestureTimeoutRef.current = setTimeout(() => {
+          resetWheelState();
+        }, GESTURE_TIMEOUT);
+
+        if (Math.abs(wheelAccumulatorRef.current) >= WHEEL_THRESHOLD) {
+          const direction = wheelAccumulatorRef.current < 0 ? 1 : -1;
+          checkThresholdAndFire(selectedVehicleId, direction);
+        }
+        break;
+      }
+
+      case 'locked': {
+        clearGestureTimeout();
+        wheelGestureTimeoutRef.current = setTimeout(() => {
+          resetWheelState();
+        }, GESTURE_TIMEOUT);
+        break;
+      }
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => clearGestureTimeout();
+  }, []);
+
+  // Rotation helpers
+  const normalizeAngle = (rad: number): number => {
+    const twoPi = 2 * Math.PI;
+    let normalized = ((rad % twoPi) + twoPi) % twoPi;
+    const step = Math.PI / 2;
+    const snapped = Math.round(normalized / step) * step;
+    if (Math.abs(normalized - snapped) < 0.001) {
+      normalized = snapped;
+    }
+    return normalized;
+  };
+
+  const getNormalizedOrientation = (rad: number): 0 | 1 | 2 | 3 => {
+    const twoPi = 2 * Math.PI;
+    let normalized = ((rad % twoPi) + twoPi) % twoPi;
+    const step = Math.PI / 2;
+    const snapped = Math.round(normalized / step) * step;
+    normalized = Math.abs(normalized - snapped) < 0.001 ? snapped : normalized;
+    return (Math.round(normalized / step) % 4) as 0 | 1 | 2 | 3;
+  };
+
+  const isVerticalOrientation = (rad: number): boolean => {
+    const quad = getNormalizedOrientation(rad);
+    return quad === 0 || quad === 2; // 0° or 180°
+  };
+
+  const getObjectCenter = (el: VehicleElement | ScenarioElement): { x: number; y: number } => {
+    if (draggingVehicleId.current === el.id) {
+      const live = dragPositionsRef.current.get(el.id);
+      if (live) return live;
+    }
+    return { x: el.x, y: el.y };
+  };
+
+  const getButtonPositions = (
+    centerX: number,
+    centerY: number,
+    height: number,
+    rotation: number
+  ) => {
+    const vertical = isVerticalOrientation(rotation);
+    const halfExtent = 0.475 * height; // 95% of height / 2
+
+    if (vertical) {
+      // Horizontal layout ABOVE selection rect
+      const buttonCenterY = centerY - halfExtent - BUTTON_SIZE / 2 - BUTTON_OFFSET;
+      const horizOffset = BUTTON_SIZE / 2 + BUTTON_GAP / 2;
+
+      return {
+        layout: 'horizontal' as const,
+        ccw: { x: centerX - horizOffset, y: buttonCenterY },
+        cw: { x: centerX + horizOffset, y: buttonCenterY },
+      };
+    } else {
+      // Vertical layout to the RIGHT of selection rect
+      const halfWidthExtent = 0.475 * height; // visual horizontal extent uses height at 90°/270°
+      const buttonCenterX = centerX + halfWidthExtent + BUTTON_SIZE / 2 + BUTTON_OFFSET;
+      const vertOffset = BUTTON_SIZE / 2 + BUTTON_GAP / 2;
+
+      return {
+        layout: 'vertical' as const,
+        ccw: { x: buttonCenterX, y: centerY - vertOffset },
+        cw: { x: buttonCenterX, y: centerY + vertOffset },
+      };
+    }
+  };
+
+  const rotateObject = (id: string, delta: number) => {
+    onCommit((prev) =>
+      prev.map((el) =>
+        el.id === id && (el.type === 'vehicle' || el.type === 'scenario')
+          ? { ...el, rotation: normalizeAngle(el.rotation + delta) } as any
+          : el
+      )
+    );
   };
 
   useEffect(() => {
@@ -183,7 +394,7 @@ const DrawingCanvas = ({
       let node: Konva.Node | undefined = target;
       while (node) {
         const nodeId = node.id();
-        if (nodeId && elements.some((el) => el.type === 'vehicle' && el.id === nodeId)) {
+        if (nodeId && elements.some((el) => (el.type === 'vehicle' || el.type === 'scenario') && el.id === nodeId)) {
           vehicleId = nodeId;
           break;
         }
@@ -193,7 +404,7 @@ const DrawingCanvas = ({
     }
 
     if (vehicleId) {
-      // Clicked a vehicle: select it (native dragging will handle movement)
+      // Clicked an object: select it (native dragging will handle movement)
       onSelectVehicle(vehicleId);
       return;
     }
@@ -218,6 +429,22 @@ const DrawingCanvas = ({
         rotation: 0,
       };
       onCommit(vehicleElement);
+      return;
+    }
+
+    if (tool === 'scenario' && selectedScenarioType) {
+      // Place scenario at click position
+      const scenarioElement: ScenarioElement = {
+        id: crypto.randomUUID(),
+        type: 'scenario',
+        scenarioType: selectedScenarioType,
+        x: pos.x,
+        y: pos.y,
+        width: 420,
+        height: 315,
+        rotation: 0,
+      };
+      onCommit(scenarioElement);
       return;
     }
 
@@ -297,7 +524,12 @@ const DrawingCanvas = ({
       const hitWidth = el.width * 1.5;
       const hitHeight = el.height * 1.5;
 
-      return (
+      // 95% selection rectangle dimensions
+      const selWidth = el.width * 0.95;
+      const selHeight = el.height * 0.95;
+
+      // Vehicle Group with selection rect and drag handlers
+      const vehicleGroup = (
         <Group
           key={el.id}
           id={el.id}
@@ -308,9 +540,10 @@ const DrawingCanvas = ({
           offsetY={0}
           draggable={true}
           onDragStart={handleDragStart}
+          onDragMove={handleDragMove}
           onDragEnd={handleDragEnd}
           onClick={(e) => {
-            e.cancelBubble = true; // Prevent Stage onMouseDown from seeing this
+            e.cancelBubble = true;
           }}
         >
           {/* Invisible hit area - larger than visual bounds for easier selection */}
@@ -323,6 +556,21 @@ const DrawingCanvas = ({
             hitStrokeWidth={0}
             perfectDrawEnabled={false}
           />
+          {/* 95% selection rectangle - only when selected */}
+          {isSelected && (
+            <Rect
+              x={-selWidth / 2}
+              y={-selHeight / 2}
+              width={selWidth}
+              height={selHeight}
+              stroke="#D57340"
+              strokeWidth={2}
+              strokeDash={[6, 4]}
+              fillEnabled={false}
+              hitTestFill={false}
+              hitStrokeWidth={0}
+            />
+          )}
           {paths.map((pathD: string, index: number) => (
             <Path
               key={index}
@@ -338,6 +586,144 @@ const DrawingCanvas = ({
               offsetY={svgCenterY}
             />
           ))}
+        </Group>
+      );
+
+      // Rotation buttons - rendered as siblings when selected
+      const rotationButtons = isSelected ? (() => {
+        const center = getObjectCenter(el);
+        const positions = getButtonPositions(center.x, center.y, el.height, el.rotation);
+
+        const stopPropagation = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+          e.cancelBubble = true;
+        };
+
+        const handleButtonClick = (delta: number) => (e: Konva.KonvaEventObject<MouseEvent>) => {
+          e.cancelBubble = true;
+          rotateObject(el.id, delta);
+        };
+
+        return (
+          <>
+            {/* CCW button */}
+            <Group
+              x={positions.ccw.x}
+              y={positions.ccw.y}
+              onMouseDown={stopPropagation}
+              onMouseUp={stopPropagation}
+              onTouchStart={stopPropagation}
+              onTouchEnd={stopPropagation}
+              onClick={handleButtonClick(-ROTATION_STEP)}
+            >
+              <Rect
+                x={-BUTTON_SIZE / 2}
+                y={-BUTTON_SIZE / 2}
+                width={BUTTON_SIZE}
+                height={BUTTON_SIZE}
+                fill="white"
+                stroke="#D57340"
+                strokeWidth={2}
+                cornerRadius={4}
+                hitStrokeWidth={0}
+              />
+              <Path
+                data="M 5.5 -5.5 A 7.8 7.8 0 1 0 5.5 5.5 M 5.5 5.5 L 1.5 5.5 M 5.5 5.5 L 5.5 1.5"
+                stroke="#D57340"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Text
+                text="90°"
+                x={-BUTTON_SIZE / 2}
+                y={-5}
+                width={BUTTON_SIZE}
+                align="center"
+                fontSize={7}
+                fontStyle="bold"
+                fill="#D57340"
+                listening={false}
+              />
+            </Group>
+            {/* CW button */}
+            <Group
+              x={positions.cw.x}
+              y={positions.cw.y}
+              onMouseDown={stopPropagation}
+              onMouseUp={stopPropagation}
+              onTouchStart={stopPropagation}
+              onTouchEnd={stopPropagation}
+              onClick={handleButtonClick(ROTATION_STEP)}
+            >
+              <Rect
+                x={-BUTTON_SIZE / 2}
+                y={-BUTTON_SIZE / 2}
+                width={BUTTON_SIZE}
+                height={BUTTON_SIZE}
+                fill="white"
+                stroke="#D57340"
+                strokeWidth={2}
+                cornerRadius={4}
+                hitStrokeWidth={0}
+              />
+              <Path
+                data="M -5.5 -5.5 A 7.8 7.8 0 1 1 -5.5 5.5 M -5.5 5.5 L -1.5 5.5 M -5.5 5.5 L -5.5 1.5"
+                stroke="#D57340"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Text
+                text="90°"
+                x={-BUTTON_SIZE / 2}
+                y={-5}
+                width={BUTTON_SIZE}
+                align="center"
+                fontSize={7}
+                fontStyle="bold"
+                fill="#D57340"
+                listening={false}
+              />
+            </Group>
+          </>
+        );
+      })() : null;
+
+      return (
+        <>
+          {vehicleGroup}
+          {rotationButtons}
+        </>
+      );
+    }
+
+    if (el.type === 'scenario') {
+      const img = scenarioImages[el.scenarioType];
+      if (!img) return null;
+
+      const isSelected = el.id === selectedVehicleId;
+      const rotationDeg = el.rotation * (180 / Math.PI);
+
+      return (
+        <Group
+          key={el.id}
+          id={el.id}
+          x={el.x}
+          y={el.y}
+          rotation={rotationDeg}
+          draggable={true}
+          onDragStart={handleDragStart}
+          onDragMove={handleDragMove}
+          onDragEnd={handleDragEnd}
+          onClick={(e) => e.cancelBubble = true}
+        >
+          <KonvaImage
+            image={img}
+            width={el.width}
+            height={el.height}
+            offsetX={el.width / 2}
+            offsetY={el.height / 2}
+          />
           {isSelected && (
             <Rect
               x={-el.width / 2}
@@ -349,6 +735,7 @@ const DrawingCanvas = ({
               strokeDash={[6, 4]}
               fillEnabled={false}
               hitTestFill={false}
+              hitStrokeWidth={0}
             />
           )}
         </Group>
@@ -383,6 +770,7 @@ const DrawingCanvas = ({
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseLeave}
+          onWheel={handleWheel}
         >
           <Layer>
             {committedElements}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+<title id="title">Cruce de cuatro vías</title><desc id="desc">Intersección cenital de dos carreteras de dos sentidos, con marcas centrales discontinuas interrumpidas en el cruce.</desc>
+<style>
+  .edge { fill: none; stroke: #111111; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .center { fill: none; stroke: #111111; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 16 19; }
+</style>
+<!-- Contorno exterior de la calzada, con esquinas suavizadas -->
+<path class="edge" d="M310 0 V145 Q310 210 245 210 H0
+ M0 390 H245 Q310 390 310 455 V600
+ M490 600 V455 Q490 390 555 390 H800
+ M800 210 H555 Q490 210 490 145 V0"/>
+<!-- Separación central: se interrumpe dentro de la intersección -->
+<path class="center" d="M400 0 V174 M400 426 V600 M0 300 H174 M626 300 H800"/>
+</svg>

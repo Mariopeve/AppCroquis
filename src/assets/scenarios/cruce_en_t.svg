@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+<title id="title">Cruce en T</title><desc id="desc">Intersección en T cenital, con carretera principal horizontal y un único acceso perpendicular superior.</desc>
+<style>
+  .edge { fill: none; stroke: #111111; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .center { fill: none; stroke: #111111; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 16 19; }
+</style>
+<!-- Bordes del acceso superior y de la carretera principal -->
+<path class="edge" d="M310 0 V145 Q310 210 245 210 H0
+ M0 390 H800
+ M800 210 H555 Q490 210 490 145 V0"/>
+<!-- Marcas centrales interrumpidas en la zona de unión -->
+<path class="center" d="M400 0 V174 M0 300 H174 M626 300 H800"/>
+</svg>

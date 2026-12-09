@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+<title id="title">Rotonda con cuatro salidas</title>
+<desc id="desc">Rotonda cenital de una calzada circular con cuatro accesos abiertos. Los extremos de las carreteras no tienen líneas de cierre.</desc>
+<style>
+  .edge { fill: none; stroke: #111111; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .center { fill: none; stroke: #111111; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 16 19; }
+</style>
+<!-- Contorno de la calzada: los cuatro extremos quedan abiertos -->
+<path class="edge" d="M310 0 V132.7 A190 190 0 0 0 232.6 210 H0"/>
+<path class="edge" d="M0 390 H232.6 A190 190 0 0 0 310 467.3 V600"/>
+<path class="edge" d="M490 600 V467.3 A190 190 0 0 0 567.4 390 H800"/>
+<path class="edge" d="M800 210 H567.4 A190 190 0 0 0 490 132.7 V0"/>
+<!-- Isleta central -->
+<circle class="edge" cx="400" cy="300" r="105"/>
+<!-- Líneas centrales discontinuas únicamente en los tramos rectos de acceso -->
+<path class="center" d="M400 0 V110 M400 490 V600 M0 300 H210 M590 300 H800"/>
+</svg>

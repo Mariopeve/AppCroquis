@@ -1,12 +1,15 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useHistory } from './useHistory';
-import DrawingCanvas, { SketchElement, Tool, VehicleType } from './DrawingCanvas';
+import DrawingCanvas, { SketchElement, Tool, VehicleType, ScenarioType } from './DrawingCanvas';
+import { scenarioPathsMap } from './assets/scenarioPaths';
 import './App.css';
 
 function App() {
   const [tool, setTool] = useState<Tool>('freehand');
   const [selectedVehicleType, setSelectedVehicleType] = useState<VehicleType | null>('car');
+  const [selectedScenarioType, setSelectedScenarioType] = useState<ScenarioType | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [isScenarioPanelOpen, setIsScenarioPanelOpen] = useState(false);
 
   // History hook manages the committed drawing elements
   const { state: elements, push, undo, redo, canUndo, canRedo } = useHistory<SketchElement[]>([]);
@@ -74,6 +77,8 @@ function App() {
     truck: 'Camión',
   };
 
+  const scenarioTypes: ScenarioType[] = ['carretera_recta', 'cruce_4_vias', 'cruce_en_t', 'rotonda_4_salidas'];
+
   return (
     <div className="app">
       <header className="app-header">
@@ -83,7 +88,10 @@ function App() {
           <div className="toolbar-group">
             <button
               className={tool === 'freehand' ? 'active' : ''}
-              onClick={() => setTool('freehand')}
+              onClick={() => {
+                setTool('freehand');
+                setIsScenarioPanelOpen(false);
+              }}
               title="Trazado libre"
               aria-pressed={tool === 'freehand'}
             >
@@ -91,7 +99,10 @@ function App() {
             </button>
             <button
               className={tool === 'line' ? 'active' : ''}
-              onClick={() => setTool('line')}
+              onClick={() => {
+                setTool('line');
+                setIsScenarioPanelOpen(false);
+              }}
               title="Línea recta"
               aria-pressed={tool === 'line'}
             >
@@ -107,6 +118,7 @@ function App() {
                 onClick={() => {
                   setTool('vehicle');
                   setSelectedVehicleType(vType);
+                  setIsScenarioPanelOpen(false);
                 }}
                 title={vehicleLabels[vType]}
                 aria-pressed={tool === 'vehicle' && selectedVehicleType === vType}
@@ -114,6 +126,17 @@ function App() {
                 {vehicleLabels[vType]}
               </button>
             ))}
+          </div>
+          <div className="toolbar-divider" aria-hidden="true" />
+          <div className="toolbar-group">
+            <button
+              className={isScenarioPanelOpen || tool === 'scenario' ? 'active' : ''}
+              onClick={() => setIsScenarioPanelOpen((prev) => !prev)}
+              title="Escenarios"
+              aria-pressed={isScenarioPanelOpen}
+            >
+              Escenarios
+            </button>
           </div>
           <div className="toolbar-divider" aria-hidden="true" />
           <div className="toolbar-group">
@@ -144,12 +167,35 @@ function App() {
             </button>
           </div>
         </div>
+        {isScenarioPanelOpen && (
+          <div className="scenario-panel">
+            {scenarioTypes.map((sType) => {
+              const scenario = scenarioPathsMap[sType];
+              return (
+                <button
+                  key={sType}
+                  className={`scenario-card ${tool === 'scenario' && selectedScenarioType === sType ? 'active' : ''}`}
+                  onClick={() => {
+                    setTool('scenario');
+                    setSelectedScenarioType(sType);
+                  }}
+                  title={scenario.name}
+                  aria-pressed={tool === 'scenario' && selectedScenarioType === sType}
+                >
+                  <img src={scenario.url} alt={scenario.name} className="scenario-preview" />
+                  <span className="scenario-label">{scenario.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
       <main className="app-main">
         <DrawingCanvas
           elements={elements}
           tool={tool}
           selectedVehicleType={selectedVehicleType}
+          selectedScenarioType={selectedScenarioType}
           selectedVehicleId={selectedVehicleId}
           onSelectVehicle={handleSelectVehicle}
           onCommit={handleCommit}

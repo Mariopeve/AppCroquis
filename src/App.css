@@ -123,3 +123,58 @@
   box-shadow: var(--shadow-md);
   overflow: hidden;
 }
+
+.scenario-panel {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-top: 0.875rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.scenario-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  width: 110px;
+}
+
+.scenario-card:hover {
+  background-color: var(--bg-tertiary);
+  border-color: var(--color-clay);
+}
+
+.scenario-card.active {
+  background-color: var(--bg-tertiary);
+  border-color: var(--action-primary);
+  box-shadow: 0 0 0 1px var(--action-primary);
+}
+
+.scenario-preview {
+  width: 90px;
+  height: 68px;
+  object-fit: contain;
+  background-color: #f7f5f0;
+  border-radius: 2px;
+  border: 1px solid var(--border-subtle);
+}
+
+.scenario-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
