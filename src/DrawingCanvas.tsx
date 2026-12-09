@@ -1,22 +1,15 @@
-import { useRef, useLayoutEffect, useState, useEffect } from 'react';
+import { useRef, useLayoutEffect, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
-import {
-  VehicleType,
-  VehicleElement,
-  ScenarioElement,
-  StrokeElement,
-  SketchElement,
-  vehiclePathsMap,
-  vehicleDefaultDimensions,
-} from './assets/vehiclePaths';
+import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement } from './assets/vehiclePaths';
 import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
+import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData } from './assets/vehiclePaths';
 import './DrawingCanvas.css';
 
 export type Tool = 'freehand' | 'line' | 'vehicle' | 'scenario';
 
-export type { VehicleType, ScenarioType, VehicleElement, ScenarioElement, StrokeElement, SketchElement };
-export { vehiclePathsMap, vehicleDefaultDimensions, scenarioPathsMap };
+export type { VehicleType, ScenarioType, VehicleElement, ScenarioElement, StrokeElement, SketchElement, VehiclePreviewData };
+export { vehiclePathsMap, vehicleDefaultDimensions, scenarioPathsMap, vehiclePreviewsMap };
 
 interface DrawingCanvasProps {
   elements: SketchElement[];
@@ -26,9 +19,19 @@ interface DrawingCanvasProps {
   selectedVehicleId: string | null;
   onSelectVehicle: (id: string | null) => void;
   onCommit: (element: SketchElement | ((prev: SketchElement[]) => SketchElement[])) => void;
+  strokeColor: string;
+  strokeWidth: number;
+  isEraserMode: boolean;
+  onExitEraserMode: () => void;
 }
 
-const DrawingCanvas = ({
+// Add Stage to the ref type for export
+export interface DrawingCanvasRef {
+  getStage: () => Konva.Stage | null;
+  getContainer: () => HTMLDivElement | null;
+}
+
+const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   elements,
   tool,
   selectedVehicleType,
@@ -36,17 +39,38 @@ const DrawingCanvas = ({
   selectedVehicleId,
   onSelectVehicle,
   onCommit,
-}: DrawingCanvasProps) => {
+  strokeColor,
+  strokeWidth,
+  isEraserMode,
+  onExitEraserMode,
+}, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Konva.Stage>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
   const [scenarioImages, setScenarioImages] = useState<Record<string, HTMLImageElement>>({});
+
+  // Expose stage and container for export
+  useImperativeHandle(ref, () => ({
+    getStage: () => stageRef.current,
+    getContainer: () => containerRef.current,
+  }));
+
+  // Track last deleted element to prevent duplicate deletions during continuous hover
+  const lastDeletedId = useRef<string | null>(null);
+
+  // Reset lastDeletedId when eraser mode is disabled
+  useEffect(() => {
+    if (!isEraserMode) {
+      lastDeletedId.current = null;
+    }
+  }, [isEraserMode]);
 
   // Load scenario SVG images
   useEffect(() => {
     const images: Record<string, HTMLImageElement> = {};
     let loadedCount = 0;
-    const types = Object.keys(scenarioPathsMap) as ScenarioType[];
+    const types = Object.keys(scenarioPathsMap) as Array<keyof typeof scenarioPathsMap>;
 
     types.forEach((type) => {
       const img = new window.Image();
@@ -114,6 +138,8 @@ const DrawingCanvas = ({
         id: startId.current,
         type: tool as 'freehand' | 'line',
         points: currentPoints.current,
+        stroke: strokeColor,
+        strokeWidth: strokeWidth,
       };
       onCommit(element);
     }
@@ -364,12 +390,14 @@ const DrawingCanvas = ({
           cancelDrawing();
         } else if (draggingVehicleId.current) {
           cancelDrag();
+        } else if (isEraserMode) {
+          onExitEraserMode();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isDrawing.current, draggingVehicleId.current, isEraserMode, onExitEraserMode]);
 
   const cancelDrawing = () => {
     if (!isDrawing.current) return;
@@ -384,6 +412,12 @@ const DrawingCanvas = ({
     const pos = stage?.getPointerPosition();
     if (!pos || !stage) return;
 
+    // In eraser mode, we handle deletion on hover (mouseMove), not on click
+    if (isEraserMode) {
+      return;
+    }
+
+    // Normal modes - check for vehicle/scenario selection
     // First, check if click hit a vehicle (via hit area)
     // This works regardless of active tool
     const target = stage.getIntersection(pos);
@@ -461,6 +495,40 @@ const DrawingCanvas = ({
     const pos = stage.getPointerPosition();
     if (!pos) return;
 
+    // Handle eraser mode - continuous hover deletion
+    if (isEraserMode && !draggingVehicleId.current) {
+      const target = stage.getIntersection(pos);
+      
+      if (target) {
+        // Walk up the ancestor chain to find a stroke element
+        let node: Konva.Node | undefined = target;
+        while (node) {
+          const nodeId = node.id();
+          if (nodeId) {
+            // Check if this is a freehand or line element (not vehicle/scenario)
+            const element = elements.find((el) => 
+              (el.type === 'freehand' || el.type === 'line') && el.id === nodeId
+            );
+            if (element && element.id !== lastDeletedId.current) {
+              // Delete this element
+              lastDeletedId.current = element.id;
+              onCommit((prev) => prev.filter((el) => el.id !== element.id));
+              return;
+            }
+          }
+          const parent = node.getParent();
+          node = parent ?? undefined;
+        }
+      }
+      
+      // If we're over empty space, reset the lastDeletedId
+      if (!target) {
+        lastDeletedId.current = null;
+      }
+      
+      return;
+    }
+
     // Handle drawing (only if not dragging a vehicle)
     if (draggingVehicleId.current) return;
     if (!isDrawing.current) return;
@@ -496,8 +564,8 @@ const DrawingCanvas = ({
         <Line
           key={el.id}
           points={el.points}
-          stroke="#000000"
-          strokeWidth={2}
+          stroke={el.stroke}
+          strokeWidth={el.strokeWidth}
           tension={el.type === 'freehand' ? 0.5 : 0}
           lineCap="round"
           lineJoin="round"
@@ -750,8 +818,8 @@ const DrawingCanvas = ({
   const inProgressLine = isDrawing.current && inProgressPoints.length >= minCoords ? (
     <Line
       points={inProgressPoints}
-      stroke="#000000"
-      strokeWidth={2}
+      stroke={strokeColor}
+      strokeWidth={strokeWidth}
       tension={tool === 'freehand' ? 0.5 : 0}
       lineCap="round"
       lineJoin="round"
@@ -763,6 +831,7 @@ const DrawingCanvas = ({
     <div className="canvas-container" ref={containerRef}>
       {dimensions.width > 0 && dimensions.height > 0 && (
         <Stage
+          ref={stageRef}
           width={dimensions.width}
           height={dimensions.height}
           className="konva-stage"
@@ -780,6 +849,6 @@ const DrawingCanvas = ({
       )}
     </div>
   );
-};
+});
 
 export default DrawingCanvas;
