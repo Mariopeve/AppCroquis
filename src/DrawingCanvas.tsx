@@ -101,7 +101,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const transformerRef = useRef<Konva.Transformer>(null);
   const nodeMap = useRef<Map<string, Konva.Group | Konva.Image>>(new Map());
   const eraserStartPos = useRef<{ x: number; y: number } | null>(null);
-
+  const eraserGestureErasedIds = useRef<Set<string>>(new Set());
   // Expose stage and container for export
   useImperativeHandle(ref, () => ({
     getStage: () => stageRef.current,
@@ -595,30 +595,27 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
         const dy = Math.abs(pos.y - startY);
         const hasMoved = dx > 5 || dy > 5;
         
+        // Collect erased elements for single transaction per gesture
+        const erasedIds = new Set<string>();
+        
         if (target) {
-          // Walk up the ancestor chain to find stroke element or vehicle/scenario
+          // Walk up the ancestor chain - check for stroke elements by ID match
           let node: Konva.Node | undefined = target;
           while (node) {
             const nodeId = node.id();
             if (nodeId) {
-              // Check if this is a freehand or line element (not vehicle/scenario)
+              // Check for freehand/line elements by ID match
               const element = elements.find((el) => 
                 (el.type === 'freehand' || el.type === 'line') && el.id === nodeId
               );
-              if (element && element.id !== lastDeletedId.current) {
-                // Delete this element
-                lastDeletedId.current = element.id;
-                onCommit((prev) => prev.filter((el) => el.id !== element.id));
-                return;
+              if (element && !erasedIds.has(element.id)) {
+                erasedIds.add(element.id);
               }
-              // If we've moved enough, also check for vehicle/scenario deletion
+              // Check vehicle/scenario elements if enough movement
               if (hasMoved) {
                 const vehicleElement = elements.find((el) => (el.type === 'vehicle' || el.type === 'scenario') && el.id === nodeId);
-                if (vehicleElement) {
-                  // Delete object
-                  lastDeletedId.current = vehicleElement.id;
-                  onCommit((prev) => prev.filter((el) => el.id !== vehicleElement.id));
-                  return;
+                if (vehicleElement && !erasedIds.has(vehicleElement.id)) {
+                  erasedIds.add(vehicleElement.id);
                 }
               }
             }
@@ -627,8 +624,11 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
           }
         }
         
-        // If we're over empty space, reset the lastDeletedId
-        if (!target) {
+        // Store erased IDs for commit in handlePointerUp
+        eraserGestureErasedIds.current = erasedIds;
+        
+        // If over empty space and no movement, reset tracking
+        if (!target && !hasMoved) {
           lastDeletedId.current = null;
         }
       }
@@ -657,6 +657,12 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const handlePointerUp = (_e: Konva.KonvaEventObject<PointerEvent>) => {
     if (!isDrawing.current) return;
     if (isEraserMode && eraserActive.current) {
+      // Commit erased elements from this gesture (one transaction)
+      const erased = eraserGestureErasedIds.current;
+      if (erased.size > 0) {
+        onCommit((prev) => prev.filter((el) => !erased.has(el.id)));
+        eraserGestureErasedIds.current = new Set();
+      }
       onCommit((prev) => prev);
       eraserActive.current = false;
       isDrawing.current = false;
