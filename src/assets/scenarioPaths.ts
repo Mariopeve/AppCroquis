@@ -1,3 +1,8 @@
+import rectaUrl from './scenarios/carretera_recta.svg';
+import cruce4Url from './scenarios/cruce_4_vias.svg';
+import cruceTUrl from './scenarios/cruce_en_t.svg';
+import rotondaUrl from './scenarios/rotonda_4_salidas.svg';
+
 // Scenario identifiers and asset metadata
 export type ScenarioType = 'carretera_recta' | 'cruce_4_vias' | 'cruce_en_t' | 'rotonda_4_salidas';
 
@@ -9,18 +14,18 @@ export interface ScenarioPathData {
 export const scenarioPathsMap: Record<ScenarioType, ScenarioPathData> = {
   carretera_recta: {
     name: 'Carretera recta',
-    url: '/src/assets/scenarios/carretera_recta.svg',
+    url: rectaUrl,
   },
   cruce_4_vias: {
     name: 'Cruce de 4 vías',
-    url: '/src/assets/scenarios/cruce_4_vias.svg',
+    url: cruce4Url,
   },
   cruce_en_t: {
     name: 'Cruce en T',
-    url: '/src/assets/scenarios/cruce_en_t.svg',
+    url: cruceTUrl,
   },
   rotonda_4_salidas: {
     name: 'Rotonda con 4 salidas',
-    url: '/src/assets/scenarios/rotonda_4_salidas.svg',
+    url: rotondaUrl,
   },
 };

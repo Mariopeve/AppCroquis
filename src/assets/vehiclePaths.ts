@@ -37,6 +37,17 @@ export interface StrokeElement {
 
 export type SketchElement = StrokeElement | VehicleElement | ScenarioElement;
 
+
+// Resizing limits (multipliers of default size)
+export const VEHICLE_MIN_SCALE = 0.5;
+export const VEHICLE_MAX_SCALE = 4.0;
+export const SCENARIO_MIN_SCALE = 0.25;
+export const SCENARIO_MAX_SCALE = 3.0;
+
+// Default scenario dimensions
+export const SCENARIO_DEFAULT_WIDTH = 420;
+export const SCENARIO_DEFAULT_HEIGHT = 315;
+
 export interface VehiclePathData {
   paths: string[];
   viewBox: { width: number; height: number };

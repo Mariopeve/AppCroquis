@@ -28,12 +28,20 @@ export async function exportPNG(options: ExportOptions): Promise<ExportResult> {
     // Get canvas dimensions from stage
     const canvasWidth = stage.width();
     const canvasHeight = stage.height();
+    const pixelRatio = 2;
 
-    // Calculate dimensions for export with header
-    const headerHeight = 80; // Space for title and timestamp
-    const padding = 20;
-    const exportWidth = canvasWidth;
-    const exportHeight = canvasHeight + headerHeight + padding * 2;
+    // Hide UI layer before capture
+    const uiLayer = stage.findOne('.ui-layer');
+    if (uiLayer) uiLayer.hide();
+    
+    // Draw background color (white as per prompt phase 6 point 2)
+    const bgColor = '#FFFFFF';
+
+    // Calculate dimensions for export with header (at 2x)
+    const headerHeight = 80 * pixelRatio;
+    const padding = 20 * pixelRatio;
+    const exportWidth = canvasWidth * pixelRatio;
+    const exportHeight = (canvasHeight + 80 + 20 * 2) * pixelRatio;
 
     // Create an offscreen canvas for the export
     const exportCanvas = document.createElement('canvas');
@@ -42,11 +50,12 @@ export async function exportPNG(options: ExportOptions): Promise<ExportResult> {
     const ctx = exportCanvas.getContext('2d');
 
     if (!ctx) {
+      if (uiLayer) uiLayer.show();
       return { success: false, error: 'No se pudo crear el contexto de dibujo.' };
     }
 
     // Fill background
-    ctx.fillStyle = '#EAE5D9'; // Match app background
+    ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, exportWidth, exportHeight);
 
     // Draw header

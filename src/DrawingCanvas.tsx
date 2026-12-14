@@ -1,10 +1,13 @@
-import { useRef, useLayoutEffect, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
-import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage } from 'react-konva';
+import { useRef, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage, Transformer } from 'react-konva';
 import Konva from 'konva';
 import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement } from './assets/vehiclePaths';
 import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
-import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData } from './assets/vehiclePaths';
+import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData, VEHICLE_MIN_SCALE, VEHICLE_MAX_SCALE, SCENARIO_MIN_SCALE, SCENARIO_MAX_SCALE, SCENARIO_DEFAULT_WIDTH, SCENARIO_DEFAULT_HEIGHT } from './assets/vehiclePaths';
 import './DrawingCanvas.css';
+
+export const CANVAS_WIDTH = 1200;
+export const CANVAS_HEIGHT = 800;
 
 export type Tool = 'freehand' | 'line' | 'vehicle' | 'scenario';
 
@@ -46,9 +49,58 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [dimensions] = useState({ width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
+  const [stageScale, setStageScale] = useState(1);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateSize = () => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        // Calculate scale using BOTH dimensions so the 3:2 Stage fits within available space
+        const scaleX = rect.width / CANVAS_WIDTH;
+        const scaleY = rect.height / CANVAS_HEIGHT;
+        const scale = Math.min(scaleX, scaleY);
+        setStageScale(scale);
+        
+        // Update konvajs-content and canvas dimensions to match scaled Stage
+        const konva = document.querySelector<HTMLDivElement>('.konvajs-content');
+        if (konva) {
+          konva.style.width = `${CANVAS_WIDTH * scale}px`;
+          konva.style.height = `${CANVAS_HEIGHT * scale}px`;
+        }
+        const canvas = document.querySelector('canvas');
+        if (canvas) {
+          ;(canvas as HTMLCanvasElement).width = CANVAS_WIDTH * scale;
+          ;(canvas as HTMLCanvasElement).height = CANVAS_HEIGHT * scale;
+          ;(canvas as HTMLCanvasElement).style.width = `${CANVAS_WIDTH * scale}px`;
+          ;(canvas as HTMLCanvasElement).style.height = `${CANVAS_HEIGHT * scale}px`;
+        }
+      }
+    };
+
+    // Observe the canvas container itself for resize events
+    const observer = new ResizeObserver(() => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        updateSize();
+      }
+    });
+    observer.observe(container);
+
+    // Initial sizing on mount
+    updateSize();
+
+    return () => observer.disconnect();
+  }, []);
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
+  const eraserActive = useRef(false);
   const [scenarioImages, setScenarioImages] = useState<Record<string, HTMLImageElement>>({});
+  const transformerRef = useRef<Konva.Transformer>(null);
+  const nodeMap = useRef<Map<string, Konva.Group | Konva.Image>>(new Map());
+  const eraserStartPos = useRef<{ x: number; y: number } | null>(null);
 
   // Expose stage and container for export
   useImperativeHandle(ref, () => ({
@@ -110,24 +162,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const WHEEL_THRESHOLD = 80;
   const GESTURE_TIMEOUT = 300;
 
-  useLayoutEffect(() => {
-    const updateDimensions = () => {
-      if (containerRef.current) {
-        const width = containerRef.current.offsetWidth;
-        const height = containerRef.current.offsetHeight;
-        setDimensions((prev) => {
-          if (prev.width === width && prev.height === height) {
-            return prev;
-          }
-          return { width, height };
-        });
-      }
-    };
-    updateDimensions();
-    const observer = new ResizeObserver(updateDimensions);
-    if (containerRef.current) observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, []);
+
 
   const commitDrawing = () => {
     if (!isDrawing.current) return;
@@ -164,6 +199,52 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     const node = e.target;
     const vehicleId = node.id();
     dragPositionsRef.current.set(vehicleId, { x: node.x(), y: node.y() });
+  };
+
+
+  const handleTransformEnd = (e: Konva.KonvaEventObject<Event>) => {
+    const node = e.target;
+    const id = node.id();
+    const el = elements.find(element => element.id === id);
+    if (!el || (el.type !== 'vehicle' && el.type !== 'scenario')) return;
+
+    const scaleX = node.scaleX();
+    const newWidth = el.width * scaleX;
+    
+    // Calculate defaults and limits
+    let defaultWidth, defaultHeight, minScale, maxScale;
+    if (el.type === 'vehicle') {
+      const defaults = vehicleDefaultDimensions[el.vehicleType];
+      defaultWidth = defaults.width;
+      defaultHeight = defaults.height;
+      minScale = VEHICLE_MIN_SCALE;
+      maxScale = VEHICLE_MAX_SCALE;
+    } else {
+      defaultWidth = SCENARIO_DEFAULT_WIDTH;
+      defaultHeight = SCENARIO_DEFAULT_HEIGHT;
+      minScale = SCENARIO_MIN_SCALE;
+      maxScale = SCENARIO_MAX_SCALE;
+    }
+
+    const ratio = defaultHeight / defaultWidth;
+    
+    // Clamp width and height
+    const clampedWidth = Math.max(defaultWidth * minScale, Math.min(defaultWidth * maxScale, newWidth));
+    const clampedHeight = clampedWidth * ratio;
+
+    // Reset scale on node
+    node.setAttrs({
+      scaleX: 1,
+      scaleY: 1,
+    });
+
+    onCommit((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, x: node.x(), y: node.y(), width: clampedWidth, height: clampedHeight } as any
+          : item
+      )
+    );
   };
 
   const handleDragEnd = (e: Konva.KonvaEventObject<DragEvent>) => {
@@ -407,13 +488,18 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     setInProgressPoints([]);
   };
 
-  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+  const handlePointerDown = (e: Konva.KonvaEventObject<PointerEvent>) => {
     const stage = e.target.getStage();
-    const pos = stage?.getPointerPosition();
+    const pos = stage?.getRelativePointerPosition();
     if (!pos || !stage) return;
 
-    // In eraser mode, we handle deletion on hover (mouseMove), not on click
+    // In eraser mode, initialize gesture - store position, do not delete yet
     if (isEraserMode) {
+      eraserStartPos.current = { x: pos.x, y: pos.y };
+      eraserActive.current = true;
+      // Start eraser dragging (for strokes)
+      isDrawing.current = true;
+      currentPoints.current = [pos.x, pos.y];
       return;
     }
 
@@ -489,41 +575,62 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     startId.current = crypto.randomUUID();
   };
 
-  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent>) => {
+  const handlePointerMove = (e: Konva.KonvaEventObject<PointerEvent>) => {
     const stage = e.target.getStage();
     if (!stage) return;
-    const pos = stage.getPointerPosition();
-    if (!pos) return;
+    const pos = stage.getRelativePointerPosition()!;
+    const target = stage.getIntersection(pos);
 
     // Handle eraser mode - continuous hover deletion
     if (isEraserMode && !draggingVehicleId.current) {
-      const target = stage.getIntersection(pos);
+      // Only erase when eraser gesture is active AND left button is pressed (for mouse)
+      // For touch, we rely on the gesture being started via pointerdown
+      const buttonPressed = (e.evt as MouseEvent)?.buttons === 1;
       
-      if (target) {
-        // Walk up the ancestor chain to find a stroke element
-        let node: Konva.Node | undefined = target;
-        while (node) {
-          const nodeId = node.id();
-          if (nodeId) {
-            // Check if this is a freehand or line element (not vehicle/scenario)
-            const element = elements.find((el) => 
-              (el.type === 'freehand' || el.type === 'line') && el.id === nodeId
-            );
-            if (element && element.id !== lastDeletedId.current) {
-              // Delete this element
-              lastDeletedId.current = element.id;
-              onCommit((prev) => prev.filter((el) => el.id !== element.id));
-              return;
+      if (buttonPressed || /^touch/.test(e.type)) {
+        // Check if enough movement has occurred to constitute a drag
+        const startX = eraserStartPos.current?.x ?? pos.x;
+        const startY = eraserStartPos.current?.y ?? pos.y;
+        const dx = Math.abs(pos.x - startX);
+        const dy = Math.abs(pos.y - startY);
+        const hasMoved = dx > 5 || dy > 5;
+        
+        if (target) {
+          // Walk up the ancestor chain to find stroke element or vehicle/scenario
+          let node: Konva.Node | undefined = target;
+          while (node) {
+            const nodeId = node.id();
+            if (nodeId) {
+              // Check if this is a freehand or line element (not vehicle/scenario)
+              const element = elements.find((el) => 
+                (el.type === 'freehand' || el.type === 'line') && el.id === nodeId
+              );
+              if (element && element.id !== lastDeletedId.current) {
+                // Delete this element
+                lastDeletedId.current = element.id;
+                onCommit((prev) => prev.filter((el) => el.id !== element.id));
+                return;
+              }
+              // If we've moved enough, also check for vehicle/scenario deletion
+              if (hasMoved) {
+                const vehicleElement = elements.find((el) => (el.type === 'vehicle' || el.type === 'scenario') && el.id === nodeId);
+                if (vehicleElement) {
+                  // Delete object
+                  lastDeletedId.current = vehicleElement.id;
+                  onCommit((prev) => prev.filter((el) => el.id !== vehicleElement.id));
+                  return;
+                }
+              }
             }
+            const parent = node.getParent();
+            node = parent ?? undefined;
           }
-          const parent = node.getParent();
-          node = parent ?? undefined;
         }
-      }
-      
-      // If we're over empty space, reset the lastDeletedId
-      if (!target) {
-        lastDeletedId.current = null;
+        
+        // If we're over empty space, reset the lastDeletedId
+        if (!target) {
+          lastDeletedId.current = null;
+        }
       }
       
       return;
@@ -547,10 +654,18 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     }
   };
 
-  const handleMouseUp = (_e: Konva.KonvaEventObject<MouseEvent>) => {
+  const handlePointerUp = (_e: Konva.KonvaEventObject<PointerEvent>) => {
     if (!isDrawing.current) return;
-    commitDrawing();
-  };
+    if (isEraserMode && eraserActive.current) {
+      onCommit((prev) => prev);
+      eraserActive.current = false;
+      isDrawing.current = false;
+      currentPoints.current = [];
+      startId.current = '';
+    } else {
+      commitDrawing();
+    }
+  }
 
   const handleMouseLeave = () => {
     // When mouse leaves the stage during drawing, do NOT auto-commit.
@@ -562,6 +677,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     if (el.type === 'freehand' || el.type === 'line') {
       return (
         <Line
+          id={el.id}
           key={el.id}
           points={el.points}
           stroke={el.stroke}
@@ -601,12 +717,16 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
         <Group
           key={el.id}
           id={el.id}
+          ref={(node) => {
+            if (node) nodeMap.current.set(el.id, node);
+            else nodeMap.current.delete(el.id);
+          }}
           x={el.x}
           y={el.y}
           rotation={el.rotation * (180 / Math.PI)}
           offsetX={0}
           offsetY={0}
-          draggable={true}
+          draggable={!isEraserMode}
           onDragStart={handleDragStart}
           onDragMove={handleDragMove}
           onDragEnd={handleDragEnd}
@@ -662,12 +782,20 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
         const center = getObjectCenter(el);
         const positions = getButtonPositions(center.x, center.y, el.height, el.rotation);
 
-        const stopPropagation = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+        const stopPropagation = (e: any) => {
           e.cancelBubble = true;
+          if (e.evt) {
+            e.evt.stopPropagation();
+            e.evt.preventDefault();
+          }
         };
 
-        const handleButtonClick = (delta: number) => (e: Konva.KonvaEventObject<MouseEvent>) => {
+        const handleButtonClick = (delta: number) => (e: any) => {
           e.cancelBubble = true;
+          if (e.evt) {
+            e.evt.stopPropagation();
+            e.evt.preventDefault();
+          }
           rotateObject(el.id, delta);
         };
 
@@ -675,10 +803,13 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
           <>
             {/* CCW button */}
             <Group
+              id={el.id}
               x={positions.ccw.x}
               y={positions.ccw.y}
               onMouseDown={stopPropagation}
               onMouseUp={stopPropagation}
+              onPointerDown={stopPropagation}
+              onPointerUp={stopPropagation}
               onTouchStart={stopPropagation}
               onTouchEnd={stopPropagation}
               onClick={handleButtonClick(-ROTATION_STEP)}
@@ -715,10 +846,13 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
             </Group>
             {/* CW button */}
             <Group
+              id={el.id}
               x={positions.cw.x}
               y={positions.cw.y}
               onMouseDown={stopPropagation}
               onMouseUp={stopPropagation}
+              onPointerDown={stopPropagation}
+              onPointerUp={stopPropagation}
               onTouchStart={stopPropagation}
               onTouchEnd={stopPropagation}
               onClick={handleButtonClick(ROTATION_STEP)}
@@ -776,10 +910,14 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
         <Group
           key={el.id}
           id={el.id}
+          ref={(node) => {
+            if (node) nodeMap.current.set(el.id, node);
+            else nodeMap.current.delete(el.id);
+          }}
           x={el.x}
           y={el.y}
           rotation={rotationDeg}
-          draggable={true}
+          draggable={!isEraserMode}
           onDragStart={handleDragStart}
           onDragMove={handleDragMove}
           onDragEnd={handleDragEnd}
@@ -829,15 +967,17 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 
   return (
     <div className="canvas-container" ref={containerRef}>
-      {dimensions.width > 0 && dimensions.height > 0 && (
+      
         <Stage
           ref={stageRef}
           width={dimensions.width}
           height={dimensions.height}
+          scale={{ x: stageScale, y: stageScale }}
           className="konva-stage"
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handleMouseLeave}
           onMouseLeave={handleMouseLeave}
           onWheel={handleWheel}
         >
@@ -845,8 +985,52 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
             {committedElements}
             {inProgressLine}
           </Layer>
+          <Layer name="ui-layer">
+            {!isEraserMode && (
+              <Transformer
+                ref={transformerRef}
+                enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right']}
+                rotateEnabled={false}
+                keepRatio={true}
+                flipEnabled={false}
+                ignoreStroke={true}
+                boundBoxFunc={(oldBox, newBox) => {
+                  // Find selected element
+                  const id = transformerRef.current?.nodes()[0]?.id();
+                  const el = elements.find(item => item.id === id);
+                  if (!el || (el.type !== 'vehicle' && el.type !== 'scenario')) return oldBox;
+
+                  let defaultWidth, defaultHeight, minScale, maxScale;
+                  if (el.type === 'vehicle') {
+                    const defaults = vehicleDefaultDimensions[el.vehicleType];
+                    defaultWidth = defaults.width;
+                    defaultHeight = defaults.height;
+                    minScale = VEHICLE_MIN_SCALE;
+                    maxScale = VEHICLE_MAX_SCALE;
+                  } else {
+                    defaultWidth = SCENARIO_DEFAULT_WIDTH;
+                    defaultHeight = SCENARIO_DEFAULT_HEIGHT;
+                    minScale = SCENARIO_MIN_SCALE;
+                    maxScale = SCENARIO_MAX_SCALE;
+                  }
+
+                  const minW = defaultWidth * minScale;
+                  const maxW = defaultWidth * maxScale;
+                  const ratio = defaultHeight / defaultWidth;
+
+                  if (newBox.width < minW || newBox.width > maxW) {
+                    return oldBox;
+                  }
+
+                  // Enforce aspect ratio
+                  newBox.height = newBox.width * ratio;
+                  return newBox;
+                }}
+                onTransformEnd={handleTransformEnd}
+              />
+            )}
+          </Layer>
         </Stage>
-      )}
     </div>
   );
 });
