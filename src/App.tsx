@@ -208,6 +208,16 @@ function App() {
 
       if (isEditing) return;
 
+      // Delete key for selected objects
+      if (e.key === 'Delete' || e.key === 'Supr') {
+        if (selectedVehicleId) {
+          e.preventDefault();
+          handleCommit(prev => prev.filter(el => el.id !== selectedVehicleId));
+          handleSelectVehicle(null);
+          return;
+        }
+      }
+
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const modifier = isMac ? e.metaKey : e.ctrlKey;
 
@@ -234,65 +244,6 @@ function App() {
   const vehicleTypes: VehicleType[] = ['car', 'bus', 'motorcycle', 'truck'];
 
   const scenarioTypes: readonly ScenarioType[] = ['carretera_recta', 'cruce_4_vias', 'cruce_en_t', 'rotonda_4_salidas'] as const;
-
-  // Export dialog
-  const ExportDialog = () => (
-    <div className="dialog-overlay" onClick={() => setShowExportDialog(false)} role="dialog" aria-modal="true" aria-labelledby="export-dialog-title">
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h2 id="export-dialog-title">Exportar croquis</h2>
-        {exportError && <div className="dialog-error">{exportError}</div>}
-        <div className="dialog-content">
-          <p>Seleccione el formato de exportación:</p>
-          <div className="dialog-buttons">
-            <button onClick={handleExportPNG} disabled={exportError !== null}>
-              <span>PNG</span>
-              <span className="dialog-button-desc">Imagen de alta calidad</span>
-            </button>
-            <button onClick={handleExportPDF}>
-              <span>PDF</span>
-              <span className="dialog-button-desc">Documento para impresión</span>
-            </button>
-          </div>
-        </div>
-        <div className="dialog-footer">
-          <button onClick={() => setShowExportDialog(false)} className="dialog-cancel">Cancelar</button>
-        </div>
-      </div>
-    </div>
-  );
-
-  // Save confirmation dialog
-  const SaveConfirmDialog = () => (
-    <div className="dialog-overlay" onClick={() => setShowSaveConfirm(false)} role="dialog" aria-modal="true" aria-labelledby="save-confirm-title">
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h2 id="save-confirm-title">Guardar cambios</h2>
-        <div className="dialog-content">
-          <p>¿Quieres guardar los cambios? Se actualizará el archivo.</p>
-        </div>
-        <div className="dialog-footer">
-          <button onClick={() => setShowSaveConfirm(false)} className="dialog-cancel">Cancelar</button>
-          <button onClick={handleSaveConfirm} className="dialog-confirm">Guardar</button>
-        </div>
-      </div>
-    </div>
-  );
-
-  // Import confirmation dialog
-  const ImportConfirmDialog = () => (
-    <div className="dialog-overlay" onClick={() => setShowImportConfirm(false)} role="dialog" aria-modal="true" aria-labelledby="import-confirm-title">
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h2 id="import-confirm-title">Importar croquis</h2>
-        <div className="dialog-content">
-          <p>¿Sobrescribir el croquis actual? Se perderán los cambios que no hayas guardado.</p>
-        </div>
-        <div className="dialog-footer">
-          <button onClick={() => setShowImportConfirm(false)} className="dialog-cancel">Cancelar</button>
-          <button onClick={handleImportConfirm} className="dialog-confirm">Importar</button>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <div className="app">
       <header className="app-header">
@@ -447,7 +398,7 @@ function App() {
           </div>
         </div>
         {isScenarioPanelOpen && (
-          <div className="scenario-panel">
+          <div className="scenario-panel tool-panel">
             {scenarioTypes.map((sType) => {
               const scenario = scenarioPathsMap[sType];
               return (
@@ -469,7 +420,7 @@ function App() {
           </div>
         )}
         {isVehiclePanelOpen && (
-          <div className="vehicle-panel">
+          <div className="vehicle-panel tool-panel">
             {vehicleTypes.map((vType) => {
               const preview = vehiclePreviewsMap[vType];
               return (
@@ -491,7 +442,7 @@ function App() {
           </div>
         )}
         {isStrokePanelOpen && (
-          <div className="stroke-panel" role="region" aria-label="Configuración de trazos">
+          <div className="stroke-panel tool-panel" role="region" aria-label="Configuración de trazos">
             <div className="stroke-panel-section">
               <span className="stroke-panel-label">Grosor</span>
               <div className="thickness-options" role="group" aria-label="Grosor del trazo">
@@ -590,15 +541,27 @@ function App() {
               </div>
             </div>
             <div className="stroke-panel-divider" aria-hidden="true" />
-            <div className="stroke-panel-section">
-              <span className="stroke-panel-label">Borrador</span>
+            <div className="stroke-panel-section" role="region" aria-label="Modo borrador">
+              <span className="stroke-panel-label">BORRADOR</span>
               <button
                 className={`eraser-control ${isEraserMode ? 'active' : ''}`}
                 onClick={() => setIsEraserMode((prev) => !prev)}
                 title={isEraserMode ? 'Salir del modo borrador' : 'Borrar trazos'}
+                aria-label={isEraserMode ? 'Desactivar borrador' : 'Activar borrador'}
                 aria-pressed={isEraserMode}
               >
-                {isEraserMode ? 'Salir del borrador' : 'Activar borrador'}
+                <svg
+                  width={14}
+                  height={14}
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width={2}
+                >
+                  <rect x="1" y="1" width="14" height="14" rx="2"/>
+                  <line x1="3" y1="3" x2="13" y2="13"/>
+                  <line x1="13" y1="3" x2="3" y2="13"/>
+                </svg>
               </button>
             </div>
           </div>
@@ -606,6 +569,7 @@ function App() {
       </header>
       <main className="app-main">
         <DrawingCanvas
+          ref={canvasRef}
           elements={elements}
           tool={tool}
           selectedVehicleType={selectedVehicleType}
@@ -619,9 +583,58 @@ function App() {
           onExitEraserMode={handleExitEraserMode}
         />
       </main>
-      {showExportDialog && <ExportDialog />}
-      {showSaveConfirm && <SaveConfirmDialog />}
-      {showImportConfirm && <ImportConfirmDialog />}
+      {showExportDialog && (
+        <div className="dialog-overlay" onClick={() => setShowExportDialog(false)} role="dialog" aria-modal="true" aria-labelledby="export-dialog-title">
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <h2 id="export-dialog-title">Exportar croquis</h2>
+            {exportError && <div className="dialog-error">{exportError}</div>}
+            <div className="dialog-content">
+              <p>Seleccione el formato de exportación:</p>
+              <div className="dialog-buttons">
+                <button onClick={handleExportPNG} disabled={exportError !== null}>
+                  <span>PNG</span>
+                  <span className="dialog-button-desc">Imagen de alta calidad</span>
+                </button>
+                <button onClick={handleExportPDF}>
+                  <span>PDF</span>
+                  <span className="dialog-button-desc">Documento para impresión</span>
+                </button>
+              </div>
+            </div>
+            <div className="dialog-footer">
+              <button onClick={() => setShowExportDialog(false)} className="dialog-cancel">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showSaveConfirm && (
+        <div className="dialog-overlay" onClick={() => setShowSaveConfirm(false)} role="dialog" aria-modal="true" aria-labelledby="save-confirm-title">
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <h2 id="save-confirm-title">Guardar cambios</h2>
+            <div className="dialog-content">
+              <p>¿Quieres guardar los cambios? Se actualizará el archivo.</p>
+            </div>
+            <div className="dialog-footer">
+              <button onClick={() => setShowSaveConfirm(false)} className="dialog-cancel">Cancelar</button>
+              <button onClick={handleSaveConfirm} className="dialog-confirm">Guardar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showImportConfirm && (
+        <div className="dialog-overlay" onClick={() => setShowImportConfirm(false)} role="dialog" aria-modal="true" aria-labelledby="import-confirm-title">
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <h2 id="import-confirm-title">Importar croquis</h2>
+            <div className="dialog-content">
+              <p>¿Sobrescribir el croquis actual? Se perderán los cambios que no hayas guardado.</p>
+            </div>
+            <div className="dialog-footer">
+              <button onClick={() => setShowImportConfirm(false)} className="dialog-cancel">Cancelar</button>
+              <button onClick={handleImportConfirm} className="dialog-confirm">Importar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

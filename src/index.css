@@ -16,6 +16,7 @@
   --text-secondary: var(--color-slate);
   --text-inverse: #FFFFFF;
   --text-muted: var(--color-slate);
+  --text-tertiary: #7F838E;
 
   --border-subtle: var(--color-clay);
   --border-focus: var(--color-terracotta);
@@ -28,6 +29,7 @@
   --shadow-sm: 0 1px 2px rgba(97, 62, 63, 0.08);
   --shadow-md: 0 4px 12px rgba(97, 62, 63, 0.12);
   --shadow-lg: 0 8px 24px rgba(97, 62, 63, 0.16);
+  --shadow-xl: 0 16px 40px rgba(97, 62, 63, 0.22);
 
   --radius-sm: 4px;
   --radius-md: 8px;
