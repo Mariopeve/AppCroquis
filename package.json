@@ -10,6 +10,7 @@
     "test": "echo 'Run regression tests via browser_exec: tests/croquispr-regression-test.html'"
   },
   "dependencies": {
+    "@playwright/test": "^1.66.0",
     "konva": "^10.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
