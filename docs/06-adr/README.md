@@ -1,7 +1,7 @@
 ---
 estado: revisado
-version: 1.3
-actualizado: 2026-11-04
+version: 1.4
+actualizado: 2026-12-16
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
@@ -27,8 +27,12 @@ Este directorio documenta formalmente las decisiones de arquitectura de RVAT / A
 | **ADR-0010** | Convención de Nomenclatura del Proyecto | **Aceptada** | 2026-11-04 | Lead Architect, Responsable del Proyecto | [0010-politica-nomenclatura-codigo.md](0010-politica-nomenclatura-codigo.md) |
 | **ADR-0011** | Modelado de Geometrías Complejas Mediante Vértices | **Aceptada** | 2026-11-04 | Lead Architect, Responsable del Proyecto | [0011-modelado-geometria-huellas-complejas.md](0011-modelado-geometria-huellas-complejas.md) |
 | **ADR-0012** | Modelo de Acceso, Cuentas y Verificación de Correo | Propuesta | 2026-11-04 | Responsable del Proyecto, Lead Architect | [0012-modelo-acceso-cuentas-y-verificacion.md](0012-modelo-acceso-cuentas-y-verificacion.md) |
+| **ADR-0013** | Stack web actual y motor de lienzo (React + Konva) | Propuesta (implementada) | 2026-12-16 | Responsable del Proyecto | [0013-stack-web-actual-y-motor-de-lienzo.md](0013-stack-web-actual-y-motor-de-lienzo.md) |
+| **ADR-0014** | Espacio de trabajo lógico, escalado y coordenadas del lienzo | Propuesta (implementada) | 2026-12-16 | Responsable del Proyecto | [0014-espacio-de-trabajo-logico-y-escalado.md](0014-espacio-de-trabajo-logico-y-escalado.md) |
 
 ---
+
+> **Nota (2026-12-16):** ADR-0001 a ADR-0012 describen la arquitectura histórica RVAT (Java/Vaadin). La implementación actual es web de cliente con React y Konva ([ADR-0013](0013-stack-web-actual-y-motor-de-lienzo.md), [ADR-0014](0014-espacio-de-trabajo-logico-y-escalado.md)); ADR-0001 a ADR-0004 no son vigentes en ella. No se han marcado como obsoletos a la espera de decisión del responsable.
 
 ## 2. Convenciones de Estados de ADR
 - **Propuesta:** Sometida a revisión del equipo o del cliente. No debe implementarse como definitiva hasta su confirmación.

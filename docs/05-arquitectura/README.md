@@ -7,6 +7,8 @@ responsable: Lead Software Architect & Technical Documentation Lead
 
 # 05 — Arquitectura del Sistema RVAT
 
+> **Aviso (2026-12-16):** este documento describe la arquitectura histórica RVAT (Java/Vaadin). Para lo que existe hoy, ver [estado-actual-croquispr.md](estado-actual-croquispr.md).
+
 ## 1. Visión y Estilo Arquitectónico
 
 RVAT está diseñado como un **Monolito Modular** en Java 21 LTS con Spring Boot 4 y Vaadin 25 (Flow), desplegable como un único artefacto ejecutable con base de datos relacional PostgreSQL.

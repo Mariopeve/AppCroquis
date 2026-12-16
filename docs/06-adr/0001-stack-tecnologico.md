@@ -4,6 +4,8 @@
 - **Fecha:** 2026-10-30
 - **Decisores:** responsable del proyecto
 
+> **Nota 2026-12-16:** esta decisión pertenece a la fase histórica RVAT. La implementación actual no usa este stack; ver [ADR-0013](0013-stack-web-actual-y-motor-de-lienzo.md).
+
 ## Contexto
 
 Aplicación web interna para la Policía Local de Puerto Real. Equipo pequeño, interés en un único lenguaje de extremo a extremo, base de datos relacional robusta y mantenimiento a largo plazo.

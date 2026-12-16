@@ -1,11 +1,26 @@
 ---
 estado: revisado
-version: 1.1
-actualizado: 2026-11-04
+version: 1.2
+actualizado: 2026-12-16
 responsable: Lead Software Architect & Technical Documentation Lead
 ---
 
 # Estrategia de Pruebas del Sistema App Croquis / RVAT
+
+## 0. Estado actual (CroquisPR web, 2026-12-16)
+
+La implementación actual (React + Konva) se prueba con Playwright para TypeScript (`tests/`). Las secciones siguientes (JUnit, Testcontainers, ArchUnit, Playwright Java) son la estrategia histórica RVAT y **no se aplican a esta implementación**.
+
+- **Ejecución:** `pnpm test`; con Chrome instalado, `PW_CHANNEL=chrome pnpm test`. Arranca el servidor de desarrollo en el puerto 5173.
+- **Resultado conocido:** 32 de 32 pruebas superadas el 2026-12-16 (ejecutadas con Chrome instalado, tras los cambios de la pizarra y el borrador).
+- **Cobertura real:** varias pruebas solo comprueban que botones y canvas son visibles (por ejemplo, las de borrador y las de inserción y selección de vehículos). Que pasen **no demuestra** que el borrador borre, que la selección acierte o que los botones de rotación giren.
+- **Comprobaciones del 2026-12-16 sin automatizar** (manuales del responsable y en navegador durante las correcciones): una sola pizarra con capas del mismo tamaño; colocar, seleccionar y arrastrar un vehículo; los botones de rotación giran 90° y acompañan al vehículo; dibujo de líneas; el borrador elimina dos trazos con un movimiento rápido y un solo «Deshacer» los recupera.
+- **Pendiente:** pruebas que verifiquen comportamiento para selección con escala distinta de 1, rotación, arrastre con botones, borrador (acumulación y movimiento rápido) y relleno de la ventana en distintas proporciones.
+- `tests/debug-buttons.spec.ts` no contiene aserciones; `tests/cr-test.js` y `tests/croquispr-regression-test.html` son material auxiliar.
+
+---
+
+## Estrategia histórica RVAT (no vigente en la implementación actual)
 
 ## 1. Pirámide de Pruebas
 

@@ -4,6 +4,8 @@
 - **Fecha:** 2026-11-04
 - **Decisores:** Lead Software Architect
 
+> **Nota 2026-12-16:** la implementación actual no usa Lit ni Vaadin: el lienzo se construye con Konva y react-konva; ver [ADR-0013](0013-stack-web-actual-y-motor-de-lienzo.md) y [ADR-0014](0014-espacio-de-trabajo-logico-y-escalado.md).
+
 ## Contexto
 El lienzo de reconstrucción requiere renderizar vía, marcas viales, cotas métricas y animar hasta 5 vehículos a 50+ FPS con rotaciones suaves e interpolación temporal.
 

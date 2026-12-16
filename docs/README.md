@@ -1,5 +1,7 @@
 # Documentación del proyecto RVAT
 
+> **Aviso (2026-12-16):** la implementación actual se llama CroquisPR y es una aplicación web de cliente (React + TypeScript + Konva), sin Java, Spring Boot, Vaadin ni PostgreSQL. La mayor parte de esta carpeta es **documentación histórica de la fase RVAT** y no describe esa implementación. Para el estado real, empieza por [05-arquitectura/estado-actual-croquispr.md](05-arquitectura/estado-actual-croquispr.md) y los ADR [0013](06-adr/0013-stack-web-actual-y-motor-de-lienzo.md) y [0014](06-adr/0014-espacio-de-trabajo-logico-y-escalado.md). Qué hacer con el resto está pendiente de decisión del responsable.
+
 `docs/` contiene el diseño formal. Es la fuente de verdad: si el código y esta documentación discrepan, se corrige uno de los dos en el mismo PR.
 
 | Carpeta | Contenido | Formato |
