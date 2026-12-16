@@ -1,10 +1,13 @@
-import { useRef, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { Fragment, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle, forwardRef } from 'react';
 import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage, Transformer } from 'react-konva';
 import Konva from 'konva';
 import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement } from './assets/vehiclePaths';
 import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
 import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData, VEHICLE_MIN_SCALE, VEHICLE_MAX_SCALE, SCENARIO_MIN_SCALE, SCENARIO_MAX_SCALE, SCENARIO_DEFAULT_WIDTH, SCENARIO_DEFAULT_HEIGHT } from './assets/vehiclePaths';
 import './DrawingCanvas.css';
+
+// Supersampling: el Stage se escala con CSS, así que se dibuja con más resolución.
+Konva.pixelRatio = Math.max(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
 
 export const CANVAS_WIDTH = 1200;
 export const CANVAS_HEIGHT = 800;
@@ -49,50 +52,25 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
-  const [dimensions] = useState({ width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
-  const [stageScale, setStageScale] = useState(1);
+  // Escala "contain" calculada UNA vez antes del primer pintado (useLayoutEffect)
+  // y recalculada solo cuando cambia el tamaño del contenedor.
+  // El Stage conserva SIEMPRE sus dimensiones lógicas (1200x800); solo se escala con CSS.
+  // Konva compensa la escala CSS al leer el puntero, por lo que las coordenadas siguen siendo lógicas.
+  const [fitScale, setFitScale] = useState<number | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const updateSize = () => {
-      const rect = container.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        // Calculate scale using BOTH dimensions so the 3:2 Stage fits within available space
-        const scaleX = rect.width / CANVAS_WIDTH;
-        const scaleY = rect.height / CANVAS_HEIGHT;
-        const scale = Math.min(scaleX, scaleY);
-        setStageScale(scale);
-        
-        // Update konvajs-content and canvas dimensions to match scaled Stage
-        const konva = document.querySelector<HTMLDivElement>('.konvajs-content');
-        if (konva) {
-          konva.style.width = `${CANVAS_WIDTH * scale}px`;
-          konva.style.height = `${CANVAS_HEIGHT * scale}px`;
-        }
-        const canvas = document.querySelector('canvas');
-        if (canvas) {
-          ;(canvas as HTMLCanvasElement).width = CANVAS_WIDTH * scale;
-          ;(canvas as HTMLCanvasElement).height = CANVAS_HEIGHT * scale;
-          ;(canvas as HTMLCanvasElement).style.width = `${CANVAS_WIDTH * scale}px`;
-          ;(canvas as HTMLCanvasElement).style.height = `${CANVAS_HEIGHT * scale}px`;
-        }
-      }
+    const updateScale = () => {
+      const { width, height } = container.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      setFitScale(Math.min(width / CANVAS_WIDTH, height / CANVAS_HEIGHT));
     };
 
-    // Observe the canvas container itself for resize events
-    const observer = new ResizeObserver(() => {
-      const rect = container.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        updateSize();
-      }
-    });
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
     observer.observe(container);
-
-    // Initial sizing on mount
-    updateSize();
-
     return () => observer.disconnect();
   }, []);
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
@@ -148,6 +126,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 
   // Live drag positions for button synchronization
   const dragPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const [liveDrag, setLiveDrag] = useState<{ id: string; x: number; y: number } | null>(null);
 
   // Wheel gesture state machine
   const wheelStateRef = useRef<'idle' | 'accumulating' | 'locked'>('idle');
@@ -199,6 +178,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     const node = e.target;
     const vehicleId = node.id();
     dragPositionsRef.current.set(vehicleId, { x: node.x(), y: node.y() });
+    // Estado (no solo ref) para que los botones de rotación se redibujen y acompañen al objeto
+    setLiveDrag({ id: vehicleId, x: node.x(), y: node.y() });
   };
 
 
@@ -273,6 +254,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     }
 
     // Clean up drag state - keep selection active
+    setLiveDrag(null);
     dragPositionsRef.current.delete(draggingVehicleId.current);
     draggingVehicleId.current = null;
     originalPosition.current = null;
@@ -297,6 +279,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
       }
     }
 
+    setLiveDrag(null);
     dragPositionsRef.current.delete(draggingVehicleId.current);
     dragCancelled.current = true;
     draggingVehicleId.current = null;
@@ -414,10 +397,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   };
 
   const getObjectCenter = (el: VehicleElement | ScenarioElement): { x: number; y: number } => {
-    if (draggingVehicleId.current === el.id) {
-      const live = dragPositionsRef.current.get(el.id);
-      if (live) return live;
-    }
+    if (liveDrag && liveDrag.id === el.id) return { x: liveDrag.x, y: liveDrag.y };
     return { x: el.x, y: el.y };
   };
 
@@ -506,7 +486,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     // Normal modes - check for vehicle/scenario selection
     // First, check if click hit a vehicle (via hit area)
     // This works regardless of active tool
-    const target = stage.getIntersection(pos);
+    const pointer = stage.getPointerPosition();
+    const target = pointer ? stage.getIntersection(pointer) : null;
     let vehicleId: string | null = null;
 
     if (target) {
@@ -579,7 +560,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     const stage = e.target.getStage();
     if (!stage) return;
     const pos = stage.getRelativePointerPosition()!;
-    const target = stage.getIntersection(pos);
+    const pointer = stage.getPointerPosition();
+    const target = pointer ? stage.getIntersection(pointer) : null;
 
     // Handle eraser mode - continuous hover deletion
     if (isEraserMode && !draggingVehicleId.current) {
@@ -790,18 +772,10 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 
         const stopPropagation = (e: any) => {
           e.cancelBubble = true;
-          if (e.evt) {
-            e.evt.stopPropagation();
-            e.evt.preventDefault();
-          }
         };
 
         const handleButtonClick = (delta: number) => (e: any) => {
           e.cancelBubble = true;
-          if (e.evt) {
-            e.evt.stopPropagation();
-            e.evt.preventDefault();
-          }
           rotateObject(el.id, delta);
         };
 
@@ -809,7 +783,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
           <>
             {/* CCW button */}
             <Group
-              id={el.id}
+              name="rotate-button"
               x={positions.ccw.x}
               y={positions.ccw.y}
               onMouseDown={stopPropagation}
@@ -818,7 +792,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
               onPointerUp={stopPropagation}
               onTouchStart={stopPropagation}
               onTouchEnd={stopPropagation}
-              onClick={handleButtonClick(-ROTATION_STEP)}
+              onPointerClick={handleButtonClick(-ROTATION_STEP)}
             >
               <Rect
                 x={-BUTTON_SIZE / 2}
@@ -852,7 +826,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
             </Group>
             {/* CW button */}
             <Group
-              id={el.id}
+              name="rotate-button"
               x={positions.cw.x}
               y={positions.cw.y}
               onMouseDown={stopPropagation}
@@ -861,7 +835,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
               onPointerUp={stopPropagation}
               onTouchStart={stopPropagation}
               onTouchEnd={stopPropagation}
-              onClick={handleButtonClick(ROTATION_STEP)}
+              onPointerClick={handleButtonClick(ROTATION_STEP)}
             >
               <Rect
                 x={-BUTTON_SIZE / 2}
@@ -898,10 +872,10 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
       })() : null;
 
       return (
-        <>
+        <Fragment key={el.id}>
           {vehicleGroup}
           {rotationButtons}
-        </>
+        </Fragment>
       );
     }
 
@@ -973,13 +947,20 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 
   return (
     <div className="canvas-container" ref={containerRef}>
-      
+      <div
+        className="canvas-fit"
+        style={{
+          width: CANVAS_WIDTH * (fitScale ?? 1),
+          height: CANVAS_HEIGHT * (fitScale ?? 1),
+          visibility: fitScale === null ? 'hidden' : 'visible',
+        }}
+      >
         <Stage
           ref={stageRef}
-          width={dimensions.width}
-          height={dimensions.height}
-          scale={{ x: stageScale, y: stageScale }}
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
           className="konva-stage"
+          style={{ transform: `scale(${fitScale ?? 1})`, transformOrigin: 'top left' }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -1037,6 +1018,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
             )}
           </Layer>
         </Stage>
+      </div>
     </div>
   );
 });

@@ -1,9 +1,16 @@
-.konva-stage {
-  /* Stage wrapper fills the canvas-container; centering via flex when extra space exists */
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  height: 100%;
+/* El Stage mantiene 1200x800 lógicos; se escala con transform desde .canvas-fit */
+.canvas-fit {
+  position: relative;
+  flex: none;
+  overflow: hidden;
   background-color: #fafafa;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.konva-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
 }

@@ -1,7 +1,8 @@
 .app {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
 }
 
 .app-header {
@@ -103,23 +104,22 @@
 .app-main {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 1.5rem;
+  padding: 1rem;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .canvas-container {
   touch-action: none;
-  width: auto;
-  aspect-ratio: 3 / 2;
-  flex-shrink: 1;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   overflow: hidden;
-  margin: 0 auto;
 }
 
 .scenario-panel.tool-panel {
