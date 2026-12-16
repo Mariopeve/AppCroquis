@@ -4,6 +4,7 @@ import Konva from 'konva';
 import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement } from './assets/vehiclePaths';
 import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
 import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData, VEHICLE_MIN_SCALE, VEHICLE_MAX_SCALE, SCENARIO_MIN_SCALE, SCENARIO_MAX_SCALE, SCENARIO_DEFAULT_WIDTH, SCENARIO_DEFAULT_HEIGHT } from './assets/vehiclePaths';
+import { strokeHitBySegment } from './utils/geometry';
 import './DrawingCanvas.css';
 
 // Supersampling: el Stage se escala con CSS, así que se dibuja con más resolución.
@@ -52,27 +53,32 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
-  // Escala "contain" calculada UNA vez antes del primer pintado (useLayoutEffect)
-  // y recalculada solo cuando cambia el tamaño del contenedor.
-  // El Stage conserva SIEMPRE sus dimensiones lógicas (1200x800); solo se escala con CSS.
-  // Konva compensa la escala CSS al leer el puntero, por lo que las coordenadas siguen siendo lógicas.
-  const [fitScale, setFitScale] = useState<number | null>(null);
+  // Espacio de trabajo adaptable:
+  //  - Siempre se ve como mínimo el área base de 1200x800 (escala "contain").
+  //  - El espacio sobrante (en horizontal o vertical) se convierte en más lienzo, sin deformar.
+  //  - Las coordenadas lógicas no cambian: el origen sigue en la esquina superior izquierda.
+  // La escala se calcula antes del primer pintado (useLayoutEffect) para evitar animaciones.
+  const [fit, setFit] = useState<{ scale: number; width: number; height: number } | null>(null);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const updateScale = () => {
+    const update = () => {
       const { width, height } = container.getBoundingClientRect();
       if (width <= 0 || height <= 0) return;
-      setFitScale(Math.min(width / CANVAS_WIDTH, height / CANVAS_HEIGHT));
+      const scale = Math.min(width / CANVAS_WIDTH, height / CANVAS_HEIGHT);
+      setFit({ scale, width: Math.round(width / scale), height: Math.round(height / scale) });
     };
 
-    updateScale();
-    const observer = new ResizeObserver(updateScale);
+    update();
+    const observer = new ResizeObserver(update);
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
+  const fitScale = fit?.scale ?? 1;
+  const stageWidth = fit?.width ?? CANVAS_WIDTH;
+  const stageHeight = fit?.height ?? CANVAS_HEIGHT;
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
   const eraserActive = useRef(false);
   const [scenarioImages, setScenarioImages] = useState<Record<string, HTMLImageElement>>({});
@@ -80,6 +86,10 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const nodeMap = useRef<Map<string, Konva.Group | Konva.Image>>(new Map());
   const eraserStartPos = useRef<{ x: number; y: number } | null>(null);
   const eraserGestureErasedIds = useRef<Set<string>>(new Set());
+  const eraserLastPos = useRef<{ x: number; y: number } | null>(null);
+  // Elementos marcados durante el gesto (se atenúan y se borran al soltar, en una sola entrada del historial)
+  const [pendingErase, setPendingErase] = useState<Set<string>>(new Set());
+  const ERASER_RADIUS = 8; // px lógicos
   // Expose stage and container for export
   useImperativeHandle(ref, () => ({
     getStage: () => stageRef.current,
@@ -142,6 +152,74 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const GESTURE_TIMEOUT = 300;
 
 
+
+  // Marca (acumulando, nunca sobrescribiendo) los elementos cruzados por el tramo p0-p1.
+  // Los trazos se detectan geométricamente (robusto ante movimientos rápidos);
+  // vehículos y escenarios solo si hay arrastre real y el puntero está sobre ellos.
+  const markErasedAlong = (
+    p0: { x: number; y: number },
+    p1: { x: number; y: number },
+    includeObjects: boolean
+  ) => {
+    const acc = eraserGestureErasedIds.current;
+    const before = acc.size;
+
+    for (const el of elements) {
+      if ((el.type === 'freehand' || el.type === 'line') && !acc.has(el.id)) {
+        if (strokeHitBySegment(el.points, p0, p1, ERASER_RADIUS + el.strokeWidth / 2)) acc.add(el.id);
+      }
+    }
+
+    if (includeObjects) {
+      const stage = stageRef.current;
+      const pointer = stage?.getPointerPosition();
+      const target = pointer ? stage?.getIntersection(pointer) : null;
+      let node: Konva.Node | undefined = target ?? undefined;
+      while (node) {
+        const id = node.id();
+        if (id && elements.some((el) => (el.type === 'vehicle' || el.type === 'scenario') && el.id === id)) {
+          acc.add(id);
+          break;
+        }
+        node = node.getParent() ?? undefined;
+      }
+    }
+
+    if (acc.size !== before) setPendingErase(new Set(acc));
+  };
+
+  const finishGesture = () => {
+    if (!isDrawing.current) return;
+    if (isEraserMode && eraserActive.current) {
+      const erased = eraserGestureErasedIds.current;
+      if (erased.size > 0) {
+        onCommit((prev) => prev.filter((el) => !erased.has(el.id)));
+      }
+      eraserGestureErasedIds.current = new Set();
+      eraserLastPos.current = null;
+      eraserActive.current = false;
+      isDrawing.current = false;
+      currentPoints.current = [];
+      startId.current = '';
+      setPendingErase(new Set());
+    } else {
+      commitDrawing();
+    }
+  };
+  // Siempre apunta a la versión más reciente (props/estado actuales)
+  const finishGestureRef = useRef<() => void>(() => {});
+  finishGestureRef.current = finishGesture;
+
+  // Si se suelta el botón fuera del Stage, el gesto también debe terminar
+  useEffect(() => {
+    const onWindowPointerUp = () => finishGestureRef.current();
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerUp);
+    return () => {
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerUp);
+    };
+  }, []);
 
   const commitDrawing = () => {
     if (!isDrawing.current) return;
@@ -473,13 +551,15 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     const pos = stage?.getRelativePointerPosition();
     if (!pos || !stage) return;
 
-    // In eraser mode, initialize gesture - store position, do not delete yet
+    // Modo borrador: inicia el gesto y marca lo que haya bajo el puntero
     if (isEraserMode) {
       eraserStartPos.current = { x: pos.x, y: pos.y };
+      eraserLastPos.current = { x: pos.x, y: pos.y };
       eraserActive.current = true;
-      // Start eraser dragging (for strokes)
       isDrawing.current = true;
       currentPoints.current = [pos.x, pos.y];
+      eraserGestureErasedIds.current = new Set();
+      markErasedAlong(pos, pos, false);
       return;
     }
 
@@ -560,61 +640,16 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     const stage = e.target.getStage();
     if (!stage) return;
     const pos = stage.getRelativePointerPosition()!;
-    const pointer = stage.getPointerPosition();
-    const target = pointer ? stage.getIntersection(pointer) : null;
 
-    // Handle eraser mode - continuous hover deletion
+    // Modo borrador: con el botón pulsado, marca todo lo que cruza el tramo recorrido
     if (isEraserMode && !draggingVehicleId.current) {
-      // Only erase when eraser gesture is active AND left button is pressed (for mouse)
-      // For touch, we rely on the gesture being started via pointerdown
-      const buttonPressed = (e.evt as MouseEvent)?.buttons === 1;
-      
-      if (buttonPressed || /^touch/.test(e.type)) {
-        // Check if enough movement has occurred to constitute a drag
-        const startX = eraserStartPos.current?.x ?? pos.x;
-        const startY = eraserStartPos.current?.y ?? pos.y;
-        const dx = Math.abs(pos.x - startX);
-        const dy = Math.abs(pos.y - startY);
-        const hasMoved = dx > 5 || dy > 5;
-        
-        // Collect erased elements for single transaction per gesture
-        const erasedIds = new Set<string>();
-        
-        if (target) {
-          // Walk up the ancestor chain - check for stroke elements by ID match
-          let node: Konva.Node | undefined = target;
-          while (node) {
-            const nodeId = node.id();
-            if (nodeId) {
-              // Check for freehand/line elements by ID match
-              const element = elements.find((el) => 
-                (el.type === 'freehand' || el.type === 'line') && el.id === nodeId
-              );
-              if (element && !erasedIds.has(element.id)) {
-                erasedIds.add(element.id);
-              }
-              // Check vehicle/scenario elements if enough movement
-              if (hasMoved) {
-                const vehicleElement = elements.find((el) => (el.type === 'vehicle' || el.type === 'scenario') && el.id === nodeId);
-                if (vehicleElement && !erasedIds.has(vehicleElement.id)) {
-                  erasedIds.add(vehicleElement.id);
-                }
-              }
-            }
-            const parent = node.getParent();
-            node = parent ?? undefined;
-          }
-        }
-        
-        // Store erased IDs for commit in handlePointerUp
-        eraserGestureErasedIds.current = erasedIds;
-        
-        // If over empty space and no movement, reset tracking
-        if (!target && !hasMoved) {
-          lastDeletedId.current = null;
-        }
+      if (eraserActive.current && ((e.evt as PointerEvent).buttons & 1) === 1) {
+        const last = eraserLastPos.current ?? pos;
+        const start = eraserStartPos.current ?? pos;
+        const hasMoved = Math.abs(pos.x - start.x) > 5 || Math.abs(pos.y - start.y) > 5;
+        markErasedAlong(last, pos, hasMoved);
+        eraserLastPos.current = { x: pos.x, y: pos.y };
       }
-      
       return;
     }
 
@@ -636,24 +671,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     }
   };
 
-  const handlePointerUp = (_e: Konva.KonvaEventObject<PointerEvent>) => {
-    if (!isDrawing.current) return;
-    if (isEraserMode && eraserActive.current) {
-      // Commit erased elements from this gesture (one transaction)
-      const erased = eraserGestureErasedIds.current;
-      if (erased.size > 0) {
-        onCommit((prev) => prev.filter((el) => !erased.has(el.id)));
-        eraserGestureErasedIds.current = new Set();
-      }
-      onCommit((prev) => prev);
-      eraserActive.current = false;
-      isDrawing.current = false;
-      currentPoints.current = [];
-      startId.current = '';
-    } else {
-      commitDrawing();
-    }
-  }
+  const handlePointerUp = (_e?: Konva.KonvaEventObject<PointerEvent>) => finishGestureRef.current();
 
   const handleMouseLeave = () => {
     // When mouse leaves the stage during drawing, do NOT auto-commit.
@@ -673,6 +691,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
           tension={el.type === 'freehand' ? 0.5 : 0}
           lineCap="round"
           lineJoin="round"
+          opacity={pendingErase.has(el.id) ? 0.2 : 1}
         />
       );
     }
@@ -711,6 +730,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
           }}
           x={el.x}
           y={el.y}
+          opacity={pendingErase.has(el.id) ? 0.2 : 1}
           rotation={el.rotation * (180 / Math.PI)}
           offsetX={0}
           offsetY={0}
@@ -896,6 +916,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
           }}
           x={el.x}
           y={el.y}
+          opacity={pendingErase.has(el.id) ? 0.2 : 1}
           rotation={rotationDeg}
           draggable={!isEraserMode}
           onDragStart={handleDragStart}
@@ -950,17 +971,17 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
       <div
         className="canvas-fit"
         style={{
-          width: CANVAS_WIDTH * (fitScale ?? 1),
-          height: CANVAS_HEIGHT * (fitScale ?? 1),
-          visibility: fitScale === null ? 'hidden' : 'visible',
+          width: stageWidth * fitScale,
+          height: stageHeight * fitScale,
+          visibility: fit === null ? 'hidden' : 'visible',
         }}
       >
         <Stage
           ref={stageRef}
-          width={CANVAS_WIDTH}
-          height={CANVAS_HEIGHT}
+          width={stageWidth}
+          height={stageHeight}
           className="konva-stage"
-          style={{ transform: `scale(${fitScale ?? 1})`, transformOrigin: 'top left' }}
+          style={{ transform: `scale(${fitScale})`, transformOrigin: 'top left' }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
