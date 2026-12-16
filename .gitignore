@@ -80,3 +80,8 @@ brain/.trash/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Playwright output
+test-results/
+playwright-report/
+tests/*.png
