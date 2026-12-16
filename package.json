@@ -7,10 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "echo 'Run regression tests via browser_exec: tests/croquispr-regression-test.html'"
+    "test": "playwright test"
   },
   "dependencies": {
-    "@playwright/test": "^1.66.0",
     "konva": "^10.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -21,6 +20,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "@playwright/test": "^1.66.0"
   }
 }

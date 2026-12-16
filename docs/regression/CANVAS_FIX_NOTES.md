@@ -67,3 +67,19 @@ The `updateSize()` function (lines 59-81 of DrawingCanvas.tsx):
 - Run the manual test matrix from the stabilization plan
 - Confirm that eliminating the `updateSize()` DOM manipulation resolves the "stale pixels / dead zone" behavior
 - Verify that all 27 CR tests can be executed and their results are meaningful
+---
+
+## Fixes applied (verified with the Playwright suite, `PW_CHANNEL=chrome pnpm test`: 51 passed)
+
+| Area | Fix |
+|------|-----|
+| Sizing (RC1/RC2) | `Stage` now has its real scaled size; removed all `document.querySelector('canvas')` DOM manipulation; container has a definite size from the layout; Stage lives in an absolutely positioned wrapper; first size measured in `useLayoutEffect` (no grow/shrink animation); sub-pixel changes ignored. |
+| Hit-testing | `stage.getIntersection()` expects container pixels, not logical coordinates; it was fed `getRelativePointerPosition()` (logical), so selection/eraser only worked at scale 1. Now uses `getPointerPosition()`. |
+| Rotation buttons | Konva 10 dispatches `pointerclick`, not `click`; `onClick` never fired, so the 90° buttons did nothing. Now `onPointerClick`. Button ids are unique (`<id>:rot-cw` / `<id>:rot-ccw`). |
+| Pointer lifecycle (RC3) | Window-level `pointerup`/`pointercancel` end the gesture; primary pointer / main button only; Escape cancels drawing and erasing; `cancelDrag` uses `stageRef`. |
+| Eraser (RC5) | Brush path tested geometrically with `strokeHitBySegment` (no missed strokes on fast moves); live preview; ONE history entry per gesture. |
+| Export (RC7) | PNG/PDF size independent of window size (2400 px wide); UI layer always restored (`finally`) and hidden for PDF too. |
+| App.tsx | Delete shortcut had stale closure (`selectedVehicleId` missing from effect deps); `stroke-width` JSX attribute -> `strokeWidth`. |
+| Tests | Old specs only asserted that a `<canvas>` was visible and could not fail. Rewritten to assert app state (`data-*-count` attributes on the board), real pixels and Konva nodes. `playwright.config.ts` starts the dev server and `workers` typo fixed. |
+
+Not changed on purpose: `Transformer` (kept for future resizing), whole-stroke erasing (partial erasing not implemented), import keeps undo history.
