@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useHistory } from './useHistory';
-import DrawingCanvas, { SketchElement, Tool, VehicleType, ScenarioType, DrawingCanvasRef } from './DrawingCanvas';
+import DrawingCanvas, { SketchElement, Tool, VehicleType, ScenarioType, DrawingCanvasRef, StrokeStyle } from './DrawingCanvas';
 import { scenarioPathsMap } from './assets/scenarioPaths';
 import { vehiclePreviewsMap } from './assets/vehiclePaths';
 import { createCroquisPRFile, formatExportTimestamp } from './types/fileFormat';
@@ -18,6 +18,7 @@ function App() {
   const [isStrokePanelOpen, setIsStrokePanelOpen] = useState(false);
   const [strokeColor, setStrokeColor] = useState<string>('#000000');
   const [strokeWidth, setStrokeWidth] = useState<number>(2);
+  const [strokeStyle, setStrokeStyle] = useState<StrokeStyle>('solid');
   const [isEraserMode, setIsEraserMode] = useState(false);
 
   // Sketch title and file handling
@@ -541,6 +542,72 @@ function App() {
               </div>
             </div>
             <div className="stroke-panel-divider" aria-hidden="true" />
+            <div className="stroke-panel-section">
+              <span className="stroke-panel-label">Tipo</span>
+              <div className="stroke-style-options" role="group" aria-label="Tipo de trazo">
+                <button
+                  className={`stroke-style-option ${strokeStyle === 'solid' ? 'active' : ''}`}
+                  onClick={() => setStrokeStyle('solid')}
+                  title="Línea continua"
+                  aria-label="Línea continua"
+                  aria-pressed={strokeStyle === 'solid'}
+                >
+                  <svg width="28" height="16" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="2" y1="8" x2="26" y2="8" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <button
+                  className={`stroke-style-option ${strokeStyle === 'dashed' ? 'active' : ''}`}
+                  onClick={() => setStrokeStyle('dashed')}
+                  title="Línea discontinua"
+                  aria-label="Línea discontinua"
+                  aria-pressed={strokeStyle === 'dashed'}
+                >
+                  <svg width="28" height="16" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6,3">
+                    <line x1="2" y1="8" x2="26" y2="8" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <button
+                  className={`stroke-style-option ${strokeStyle === 'arrow' ? 'active' : ''}`}
+                  onClick={() => setStrokeStyle('arrow')}
+                  title="Flecha continua"
+                  aria-label="Flecha continua"
+                  aria-pressed={strokeStyle === 'arrow'}
+                >
+                  <svg width="28" height="16" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="2" y1="8" x2="22" y2="8" stroke-linecap="round"/>
+                    <polygon points="22,4 22,12 27,8" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button
+                  className={`stroke-style-option ${strokeStyle === 'arrow-dashed' ? 'active' : ''}`}
+                  onClick={() => setStrokeStyle('arrow-dashed')}
+                  title="Flecha discontinua"
+                  aria-label="Flecha discontinua"
+                  aria-pressed={strokeStyle === 'arrow-dashed'}
+                >
+                  <svg width="28" height="16" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6,3">
+                    <line x1="2" y1="8" x2="22" y2="8" stroke-linecap="round"/>
+                    <polygon points="22,4 22,12 27,8" fill="currentColor"/>
+                  </svg>
+                </button>
+                <button
+                  className={`stroke-style-option ${strokeStyle === 'dots' ? 'active' : ''}`}
+                  onClick={() => setStrokeStyle('dots')}
+                  title="Puntitos"
+                  aria-label="Puntitos"
+                  aria-pressed={strokeStyle === 'dots'}
+                >
+                  <svg width="28" height="16" viewBox="0 0 28 16" fill="currentColor">
+                    <circle cx="4" cy="8" r="2"/>
+                    <circle cx="10" cy="8" r="2"/>
+                    <circle cx="16" cy="8" r="2"/>
+                    <circle cx="22" cy="8" r="2"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div className="stroke-panel-divider" aria-hidden="true" />
             <div className="stroke-panel-section" role="region" aria-label="Modo borrador">
               <span className="stroke-panel-label">BORRADOR</span>
               <button
@@ -579,6 +646,7 @@ function App() {
           onCommit={handleCommit}
           strokeColor={strokeColor}
           strokeWidth={strokeWidth}
+          strokeStyle={strokeStyle}
           isEraserMode={isEraserMode}
           onExitEraserMode={handleExitEraserMode}
         />

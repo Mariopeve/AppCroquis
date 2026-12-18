@@ -33,7 +33,10 @@ export interface StrokeElement {
   points: number[];
   stroke: string;
   strokeWidth: number;
+  strokeStyle?: StrokeStyle;
 }
+
+export type StrokeStyle = 'solid' | 'dashed' | 'arrow' | 'arrow-dashed' | 'dots';
 
 export type SketchElement = StrokeElement | VehicleElement | ScenarioElement;
 

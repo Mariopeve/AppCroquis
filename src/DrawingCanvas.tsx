@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle, forwardRef } from 'react';
-import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage, Transformer } from 'react-konva';
+import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage, Transformer, Circle } from 'react-konva';
 import Konva from 'konva';
-import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement } from './assets/vehiclePaths';
+import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement, StrokeStyle } from './assets/vehiclePaths';
 import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
 import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData, VEHICLE_MIN_SCALE, VEHICLE_MAX_SCALE, SCENARIO_MIN_SCALE, SCENARIO_MAX_SCALE, SCENARIO_DEFAULT_WIDTH, SCENARIO_DEFAULT_HEIGHT } from './assets/vehiclePaths';
 import { strokeHitBySegment } from './utils/geometry';
@@ -15,7 +15,7 @@ export const CANVAS_HEIGHT = 800;
 
 export type Tool = 'freehand' | 'line' | 'vehicle' | 'scenario';
 
-export type { VehicleType, ScenarioType, VehicleElement, ScenarioElement, StrokeElement, SketchElement, VehiclePreviewData };
+export type { VehicleType, ScenarioType, VehicleElement, ScenarioElement, StrokeElement, SketchElement, VehiclePreviewData, StrokeStyle };
 export { vehiclePathsMap, vehicleDefaultDimensions, scenarioPathsMap, vehiclePreviewsMap };
 
 interface DrawingCanvasProps {
@@ -28,6 +28,7 @@ interface DrawingCanvasProps {
   onCommit: (element: SketchElement | ((prev: SketchElement[]) => SketchElement[])) => void;
   strokeColor: string;
   strokeWidth: number;
+  strokeStyle: StrokeStyle;
   isEraserMode: boolean;
   onExitEraserMode: () => void;
 }
@@ -48,6 +49,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   onCommit,
   strokeColor,
   strokeWidth,
+  strokeStyle,
   isEraserMode,
   onExitEraserMode,
 }, ref) => {
@@ -233,6 +235,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
         points: currentPoints.current,
         stroke: strokeColor,
         strokeWidth: strokeWidth,
+        strokeStyle: strokeStyle,
       };
       onCommit(element);
     }
@@ -270,7 +273,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 
     const scaleX = node.scaleX();
     const newWidth = el.width * scaleX;
-    
+
     // Calculate defaults and limits
     let defaultWidth, defaultHeight, minScale, maxScale;
     if (el.type === 'vehicle') {
@@ -287,7 +290,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     }
 
     const ratio = defaultHeight / defaultWidth;
-    
+
     // Clamp width and height
     const clampedWidth = Math.max(defaultWidth * minScale, Math.min(defaultWidth * maxScale, newWidth));
     const clampedHeight = clampedWidth * ratio;
@@ -680,21 +683,282 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     // The global mouseup handler will handle commit when the button is released.
   };
 
+  // Stroke style helpers
+  // Calculate points along a path at regular intervals for decorative elements
+  const getTotalPathLength = (points: number[]): number => {
+    let length = 0;
+    for (let i = 0; i < points.length - 2; i += 2) {
+      const dx = points[i + 2] - points[i];
+      const dy = points[i + 3] - points[i + 1];
+      length += Math.hypot(dx, dy);
+    }
+    return length;
+  };
+
+  const getPointAtDistance = (points: number[], distance: number): { x: number; y: number; angle: number } | null => {
+    if (points.length < 4) return null;
+    let accumulated = 0;
+    for (let i = 0; i < points.length - 2; i += 2) {
+      const x1 = points[i];
+      const y1 = points[i + 1];
+      const x2 = points[i + 2];
+      const y2 = points[i + 3];
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const segmentLength = Math.hypot(dx, dy);
+      if (segmentLength === 0) continue;
+      if (accumulated + segmentLength >= distance) {
+        const t = (distance - accumulated) / segmentLength;
+        const x = x1 + dx * t;
+        const y = y1 + dy * t;
+        const angle = Math.atan2(dy, dx);
+        return { x, y, angle };
+      }
+      accumulated += segmentLength;
+    }
+    // Return last point if distance exceeds total length
+    const lastIdx = points.length - 2;
+    const x1 = points[lastIdx - 2];
+    const y1 = points[lastIdx - 1];
+    const x2 = points[lastIdx];
+    const y2 = points[lastIdx + 1];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    return {
+      x: x2,
+      y: y2,
+      angle: Math.atan2(dy, dx),
+    };
+  };
+
+  // Generate explicit dashed segments along a path (replaces strokeDash for better visual control)
+  const getDashedElements = (
+    points: number[],
+    strokeWidth: number,
+    _strokeColor: string,
+    _opacity: number = 1
+  ): Array<{ x1: number; y1: number; x2: number; y2: number }> => {
+    if (points.length < 4) return [];
+
+    const totalLength = getTotalPathLength(points);
+    const segmentLength = Math.max(12, strokeWidth * 9); // 18-22px at 2px, 36-44px at 4px
+    const gapLength = Math.max(8, strokeWidth * 6); // 12-15px at 2px, 24-30px at 4px
+    const step = segmentLength + gapLength;
+
+    const elements: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    let distance = segmentLength / 2; // Start half a segment in
+
+    while (distance < totalLength - segmentLength / 2) {
+      const pt1 = getPointAtDistance(points, distance - segmentLength / 2);
+      const pt2 = getPointAtDistance(points, distance + segmentLength / 2);
+      if (!pt1 || !pt2) break;
+
+      elements.push({
+        x1: pt1.x,
+        y1: pt1.y,
+        x2: pt2.x,
+        y2: pt2.y,
+      });
+
+      distance += step;
+    }
+
+    return elements;
+  };
+
+  const getStrokeDash = (_style: StrokeStyle | undefined, _strokeWidth: number = 2): number[] | undefined => {
+    // Only used for 'solid' and 'arrow' styles now (dashed uses explicit geometry)
+    return undefined;
+  };
+
+  // Open V-shaped arrowhead (larger, more visible) - increased by ~50%
+  const getArrowheadPath = (strokeWidth: number): { path: string; size: number } => {
+    const headSize = Math.max(14, strokeWidth * 7.5); // 28-36px at 2-4px width (was 20-24px)
+    // Open V shape: M 0 0 L -size -size/2 M 0 0 L -size size/2
+    const path = `M 0 0 L ${-headSize} ${-headSize / 2} M 0 0 L ${-headSize} ${headSize / 2}`;
+    return { path, size: headSize };
+  };
+
+  // Generate multiple arrows along a path for arrow-dashed style
+  // Larger, more elongated arrows with greater separation
+  const getArrowDashedElements = (
+    points: number[],
+    strokeWidth: number,
+    _strokeColor: string,
+    _opacity: number = 1
+  ): Array<{ path: string; x: number; y: number; rotation: number }> => {
+    if (points.length < 4) return [];
+
+    const totalLength = getTotalPathLength(points);
+    const arrowBodyLength = Math.max(20, strokeWidth * 10); // Body 20-40px
+    const arrowHeadSize = Math.max(8, strokeWidth * 4); // Head 12-16px
+    const arrowTotalLength = arrowBodyLength + arrowHeadSize; // Total 35-45px
+    const arrowGap = Math.max(20, strokeWidth * 12); // Gap 25-35px
+    const step = arrowTotalLength + arrowGap;
+
+    const elements: Array<{ path: string; x: number; y: number; rotation: number }> = [];
+    let distance = arrowTotalLength / 2; // Start half an arrow length in
+
+    while (distance < totalLength - arrowTotalLength / 2) {
+      const pt = getPointAtDistance(points, distance);
+      if (!pt) break;
+
+      // Arrow: body line + open V tip at the end
+      // Body goes from -arrowBodyLength to 0, tip at 0
+      const path = `M ${-arrowBodyLength} 0 L 0 0 M 0 0 L ${-arrowHeadSize} ${-arrowHeadSize / 2} M 0 0 L ${-arrowHeadSize} ${arrowHeadSize / 2}`;
+
+      elements.push({
+        path,
+        x: pt.x,
+        y: pt.y,
+        rotation: pt.angle * (180 / Math.PI),
+      });
+
+      distance += step;
+    }
+
+    return elements;
+  };
+
+  // Generate dots along a path for dots style
+  const getDotElements = (
+    points: number[],
+    strokeWidth: number,
+    _strokeColor: string,
+    _opacity: number = 1
+  ): Array<{ x: number; y: number; radius: number }> => {
+    if (points.length < 4) return [];
+
+    const totalLength = getTotalPathLength(points);
+    const dotRadius = Math.max(1.5, strokeWidth * 1); // 3-4px diameter at 2-4px width
+    const dotGap = Math.max(5, strokeWidth * 3); // Gap ~10-12px at 2-4px width
+    const step = dotRadius * 2 + dotGap;
+
+    const elements: Array<{ x: number; y: number; radius: number }> = [];
+    let distance = dotRadius; // Start one radius in
+
+    while (distance < totalLength - dotRadius) {
+      const pt = getPointAtDistance(points, distance);
+      if (!pt) break;
+
+      elements.push({
+        x: pt.x,
+        y: pt.y,
+        radius: dotRadius,
+      });
+
+      distance += step;
+    }
+
+    return elements;
+  };
+
   // Render committed elements
   const committedElements = elements.map((el) => {
     if (el.type === 'freehand' || el.type === 'line') {
+      const strokeStyle = el.strokeStyle || 'solid';
+      const opacity = pendingErase.has(el.id) ? 0.2 : 1;
+      const strokeDash = getStrokeDash(strokeStyle, el.strokeWidth);
+      const isArrow = strokeStyle === 'arrow';
+      const isArrowDashed = strokeStyle === 'arrow-dashed';
+      const isDots = strokeStyle === 'dots';
+      const isDashed = strokeStyle === 'dashed';
+
+      // For arrow-dashed, dashed, and dots, we don't draw the base line
+      const showBaseLine = !isArrowDashed && !isDots && !isDashed;
+
+      // Arrowhead for solid arrow style
+      const arrowHeadData = isArrow ? getArrowheadPath(el.strokeWidth) : null;
+
+      // Arrow-dashed elements
+      const arrowDashedElements = isArrowDashed
+        ? getArrowDashedElements(el.points, el.strokeWidth, el.stroke, opacity)
+        : [];
+
+      // Dashed segments (explicit geometry)
+      const dashedElements = isDashed
+        ? getDashedElements(el.points, el.strokeWidth, el.stroke, opacity)
+        : [];
+
+      // Dot elements
+      const dotElements = isDots
+        ? getDotElements(el.points, el.strokeWidth, el.stroke, opacity)
+        : [];
+
       return (
-        <Line
-          id={el.id}
-          key={el.id}
-          points={el.points}
-          stroke={el.stroke}
-          strokeWidth={el.strokeWidth}
-          tension={el.type === 'freehand' ? 0.5 : 0}
-          lineCap="round"
-          lineJoin="round"
-          opacity={pendingErase.has(el.id) ? 0.2 : 1}
-        />
+        <Fragment key={el.id}>
+          {showBaseLine && (
+            <Line
+              id={el.id}
+              points={el.points}
+              stroke={el.stroke}
+              strokeWidth={el.strokeWidth}
+              tension={el.type === 'freehand' ? 0.5 : 0}
+              lineCap="round"
+              lineJoin="round"
+              strokeDash={strokeDash}
+              opacity={opacity}
+            />
+          )}
+          {/* Explicit dashed segments */}
+          {dashedElements.map((seg, idx) => (
+            <Line
+              key={idx}
+              points={[seg.x1, seg.y1, seg.x2, seg.y2]}
+              stroke={el.stroke}
+              strokeWidth={el.strokeWidth}
+              lineCap="round"
+              opacity={opacity}
+            />
+          ))}
+          {/* Arrowhead for solid arrow style */}
+          {arrowHeadData && el.points.length >= 4 && (() => {
+            const x1 = el.points[el.points.length - 4];
+            const y1 = el.points[el.points.length - 3];
+            const x2 = el.points[el.points.length - 2];
+            const y2 = el.points[el.points.length - 1];
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+            return (
+              <Path
+                data={arrowHeadData.path}
+                x={x2}
+                y={y2}
+                stroke={el.stroke}
+                strokeWidth={el.strokeWidth}
+                fill="none"
+                rotation={angle}
+                opacity={opacity}
+              />
+            );
+          })()}
+          {/* Multiple arrows for arrow-dashed */}
+          {arrowDashedElements.map((arrow, idx) => (
+            <Path
+              key={idx}
+              data={arrow.path}
+              x={arrow.x}
+              y={arrow.y}
+              stroke={el.stroke}
+              strokeWidth={el.strokeWidth}
+              fill="none"
+              rotation={arrow.rotation}
+              opacity={opacity}
+            />
+          ))}
+          {/* Dots for dots style */}
+          {dotElements.map((dot, idx) => (
+            <Circle
+              key={idx}
+              x={dot.x}
+              y={dot.y}
+              radius={dot.radius}
+              fill={el.stroke}
+              opacity={opacity}
+            />
+          ))}
+        </Fragment>
       );
     }
 
@@ -1071,15 +1335,92 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   // Show preview for freehand/line drawing
   const minCoords = tool === 'freehand' ? 2 : 4;
   const inProgressLine = isDrawing.current && inProgressPoints.length >= minCoords ? (
-    <Line
-      points={inProgressPoints}
-      stroke={strokeColor}
-      strokeWidth={strokeWidth}
-      tension={tool === 'freehand' ? 0.5 : 0}
-      lineCap="round"
-      lineJoin="round"
-      opacity={0.8}
-    />
+    <Fragment>
+      {/* Base line for solid and arrow */}
+      {(!['dashed', 'arrow-dashed', 'dots'].includes(strokeStyle)) && (
+        <Line
+          points={inProgressPoints}
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          tension={tool === 'freehand' ? 0.5 : 0}
+          lineCap="round"
+          lineJoin="round"
+          strokeDash={getStrokeDash(strokeStyle, strokeWidth)}
+          opacity={0.8}
+        />
+      )}
+      {/* Explicit dashed segments preview */}
+      {strokeStyle === 'dashed' && inProgressPoints.length >= 4 && (
+        <>
+          {getDashedElements(inProgressPoints, strokeWidth, strokeColor, 0.8).map((seg, idx) => (
+            <Line
+              key={idx}
+              points={[seg.x1, seg.y1, seg.x2, seg.y2]}
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+              lineCap="round"
+              opacity={0.8}
+            />
+          ))}
+        </>
+      )}
+      {/* Arrowhead for solid arrow style */}
+      {strokeStyle === 'arrow' && inProgressPoints.length >= 4 && (() => {
+        const arrowHeadData = getArrowheadPath(strokeWidth);
+        const x1 = inProgressPoints[inProgressPoints.length - 4];
+        const y1 = inProgressPoints[inProgressPoints.length - 3];
+        const x2 = inProgressPoints[inProgressPoints.length - 2];
+        const y2 = inProgressPoints[inProgressPoints.length - 1];
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+        return (
+          <Path
+            data={arrowHeadData.path}
+            x={x2}
+            y={y2}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            fill="none"
+            rotation={angle}
+            opacity={0.8}
+          />
+        );
+      })()}
+      {/* Multiple small arrows for arrow-dashed preview */}
+      {strokeStyle === 'arrow-dashed' && inProgressPoints.length >= 4 && (
+        <>
+          {getArrowDashedElements(inProgressPoints, strokeWidth, strokeColor, 0.8).map((arrow, idx) => (
+            <Path
+              key={idx}
+              data={arrow.path}
+              x={arrow.x}
+              y={arrow.y}
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+              fill="none"
+              rotation={arrow.rotation}
+              opacity={0.8}
+            />
+          ))}
+        </>
+      )}
+      {/* Dots for dots style preview */}
+      {strokeStyle === 'dots' && inProgressPoints.length >= 4 && (
+        <>
+          {getDotElements(inProgressPoints, strokeWidth, strokeColor, 0.8).map((dot, idx) => (
+            <Circle
+              key={idx}
+              x={dot.x}
+              y={dot.y}
+              radius={dot.radius}
+              fill={strokeColor}
+              opacity={0.8}
+            />
+          ))}
+        </>
+      )}
+    </Fragment>
   ) : null;
 
   return (

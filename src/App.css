@@ -430,31 +430,31 @@
     align-items: stretch;
     gap: 0.75rem;
   }
-  
+
   .stroke-panel-section {
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  
+
   .stroke-panel-label {
     min-width: 60px;
     flex-shrink: 0;
   }
-  
+
   .stroke-panel-divider {
     width: 100%;
     height: 1px;
     margin: 0.375rem 0;
   }
-  
+
   .thickness-options,
   .color-options {
     flex: 1;
     min-width: 0;
   }
-  
+
   .eraser-control {
     width: 100%;
     justify-content: center;
@@ -526,11 +526,11 @@
 }
 
 @keyframes slideUp {
-  from { 
+  from {
     opacity: 0;
     transform: translateY(10px);
   }
-  to { 
+  to {
     opacity: 1;
     transform: translateY(0);
   }
@@ -744,4 +744,87 @@
   background-color: var(--action-primary);
   color: var(--text-inverse);
   border-color: var(--action-primary);
+}
+
+.stroke-style-options {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.stroke-style-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.375rem;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  min-width: 2.5rem;
+  min-height: 2rem;
+}
+
+.stroke-style-option:hover:not(:disabled) {
+  background-color: var(--bg-tertiary);
+  border-color: var(--color-clay);
+}
+
+.stroke-style-option:active:not(:disabled) {
+  background-color: var(--bg-secondary);
+}
+
+.stroke-style-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stroke-style-option.active {
+  background-color: var(--action-primary);
+  color: var(--text-inverse);
+  border-color: var(--action-primary);
+}
+
+.stroke-style-option.active:hover:not(:disabled) {
+  background-color: var(--action-primary-hover);
+  border-color: var(--action-primary-hover);
+}
+
+@media (max-width: 768px) {
+  .stroke-panel {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .stroke-panel-section {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .stroke-panel-label {
+    min-width: 60px;
+    flex-shrink: 0;
+  }
+
+  .stroke-panel-divider {
+    width: 100%;
+    height: 1px;
+    margin: 0.375rem 0;
+  }
+
+  .thickness-options,
+  .color-options,
+  .stroke-style-options {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .eraser-control {
+    width: 100%;
+    justify-content: center;
+  }
 }

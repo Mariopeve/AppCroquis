@@ -41,9 +41,9 @@ export function validateCroquisPRFile(data: unknown): CroquisPRFileValidationRes
 
   // Check version
   if (typeof obj.version !== 'number' || obj.version !== FILE_FORMAT_VERSION) {
-    return { 
-      valid: false, 
-      error: `Versión de archivo no soportada. Se esperaba v${FILE_FORMAT_VERSION}, se encontró v${obj.version}.` 
+    return {
+      valid: false,
+      error: `Versión de archivo no soportada. Se esperaba v${FILE_FORMAT_VERSION}, se encontró v${obj.version}.`
     };
   }
 
@@ -108,6 +108,13 @@ function validateStrokeElement(obj: Record<string, unknown>, index: number): Cro
   }
   if (typeof obj.strokeWidth !== 'number' || obj.strokeWidth <= 0) {
     return { valid: false, error: `Elemento ${index} (trazo): grosor de trazo inválido.` };
+  }
+  // strokeStyle is optional, default to 'solid'
+  if (obj.strokeStyle !== undefined) {
+    const validStyles: string[] = ['solid', 'dashed', 'arrow', 'arrow-dashed', 'dots'];
+    if (!validStyles.includes(obj.strokeStyle as string)) {
+      return { valid: false, error: `Elemento ${index} (trazo): estilo de trazo inválido.` };
+    }
   }
   return { valid: true };
 }
