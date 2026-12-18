@@ -148,6 +148,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const BUTTON_SIZE = 28;
   const BUTTON_GAP = 6;
   const BUTTON_OFFSET = 8;
+  const SCENARIO_BUTTON_OFFSET = 14; // Slightly larger gap for scenarios
   const WHEEL_THRESHOLD = 80;
   const GESTURE_TIMEOUT = 300;
 
@@ -483,14 +484,15 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     centerX: number,
     centerY: number,
     height: number,
-    rotation: number
+    rotation: number,
+    buttonOffset: number = BUTTON_OFFSET
   ) => {
     const vertical = isVerticalOrientation(rotation);
     const halfExtent = 0.475 * height; // 95% of height / 2
 
     if (vertical) {
       // Horizontal layout ABOVE selection rect
-      const buttonCenterY = centerY - halfExtent - BUTTON_SIZE / 2 - BUTTON_OFFSET;
+      const buttonCenterY = centerY - halfExtent - BUTTON_SIZE / 2 - buttonOffset;
       const horizOffset = BUTTON_SIZE / 2 + BUTTON_GAP / 2;
 
       return {
@@ -501,7 +503,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     } else {
       // Vertical layout to the RIGHT of selection rect
       const halfWidthExtent = 0.475 * height; // visual horizontal extent uses height at 90°/270°
-      const buttonCenterX = centerX + halfWidthExtent + BUTTON_SIZE / 2 + BUTTON_OFFSET;
+      const buttonCenterX = centerX + halfWidthExtent + BUTTON_SIZE / 2 + buttonOffset;
       const vertOffset = BUTTON_SIZE / 2 + BUTTON_GAP / 2;
 
       return {
@@ -906,7 +908,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
       const isSelected = el.id === selectedVehicleId;
       const rotationDeg = el.rotation * (180 / Math.PI);
 
-      return (
+      // Scenario Group with selection rect and drag handlers
+      const scenarioGroup = (
         <Group
           key={el.id}
           id={el.id}
@@ -946,6 +949,119 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
             />
           )}
         </Group>
+      );
+
+      // Rotation buttons - rendered as siblings when selected (same as vehicles)
+      const rotationButtons = isSelected ? (() => {
+        const center = getObjectCenter(el);
+        const positions = getButtonPositions(center.x, center.y, el.height, el.rotation, SCENARIO_BUTTON_OFFSET);
+
+        const stopPropagation = (e: any) => {
+          e.cancelBubble = true;
+        };
+
+        const handleButtonClick = (delta: number) => (e: any) => {
+          e.cancelBubble = true;
+          rotateObject(el.id, delta);
+        };
+
+        return (
+          <>
+            {/* CCW button */}
+            <Group
+              name="rotate-button"
+              x={positions.ccw.x}
+              y={positions.ccw.y}
+              onMouseDown={stopPropagation}
+              onMouseUp={stopPropagation}
+              onPointerDown={stopPropagation}
+              onPointerUp={stopPropagation}
+              onTouchStart={stopPropagation}
+              onTouchEnd={stopPropagation}
+              onPointerClick={handleButtonClick(-ROTATION_STEP)}
+            >
+              <Rect
+                x={-BUTTON_SIZE / 2}
+                y={-BUTTON_SIZE / 2}
+                width={BUTTON_SIZE}
+                height={BUTTON_SIZE}
+                fill="white"
+                stroke="#D57340"
+                strokeWidth={2}
+                cornerRadius={4}
+                hitStrokeWidth={0}
+              />
+              <Path
+                data="M 5.5 -5.5 A 7.8 7.8 0 1 0 5.5 5.5 M 5.5 5.5 L 1.5 5.5 M 5.5 5.5 L 5.5 1.5"
+                stroke="#D57340"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Text
+                text="90°"
+                x={-BUTTON_SIZE / 2}
+                y={-5}
+                width={BUTTON_SIZE}
+                align="center"
+                fontSize={7}
+                fontStyle="bold"
+                fill="#D57340"
+                listening={false}
+              />
+            </Group>
+            {/* CW button */}
+            <Group
+              name="rotate-button"
+              x={positions.cw.x}
+              y={positions.cw.y}
+              onMouseDown={stopPropagation}
+              onMouseUp={stopPropagation}
+              onPointerDown={stopPropagation}
+              onPointerUp={stopPropagation}
+              onTouchStart={stopPropagation}
+              onTouchEnd={stopPropagation}
+              onPointerClick={handleButtonClick(ROTATION_STEP)}
+            >
+              <Rect
+                x={-BUTTON_SIZE / 2}
+                y={-BUTTON_SIZE / 2}
+                width={BUTTON_SIZE}
+                height={BUTTON_SIZE}
+                fill="white"
+                stroke="#D57340"
+                strokeWidth={2}
+                cornerRadius={4}
+                hitStrokeWidth={0}
+              />
+              <Path
+                data="M -5.5 -5.5 A 7.8 7.8 0 1 1 -5.5 5.5 M -5.5 5.5 L -1.5 5.5 M -5.5 5.5 L -5.5 1.5"
+                stroke="#D57340"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Text
+                text="90°"
+                x={-BUTTON_SIZE / 2}
+                y={-5}
+                width={BUTTON_SIZE}
+                align="center"
+                fontSize={7}
+                fontStyle="bold"
+                fill="#D57340"
+                listening={false}
+              />
+            </Group>
+          </>
+        );
+      })() : null;
+
+      return (
+        <Fragment key={el.id}>
+          {scenarioGroup}
+          {rotationButtons}
+        </Fragment>
       );
     }
 
