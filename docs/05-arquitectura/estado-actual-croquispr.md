@@ -25,7 +25,7 @@ React 19, TypeScript, Vite, pnpm, Konva 10 con react-konva 19, Playwright. Sin s
 |---|---|
 | Trazado libre y línea recta; grosor 1-4 px; 5 colores | Comprobado |
 | Vehículos (turismo, autobús, motocicleta, camión): colocar, arrastrar, rotar 90° (botones y rueda del ratón), redimensionar desde las cuatro esquinas (proporcional, ADR-0015), eliminar con `Supr` | Comprobado (redimensionar: pruebas Playwright `cr-resize.spec.ts`; `Supr` sin comprobar en esta revisión) |
-| Escenarios (carretera recta, cruce de 4 vías, cruce en T, rotonda): colocar, mover, redimensionar desde las cuatro esquinas | Comprobado (redimensionar: `cr-resize.spec.ts`) |
+| Escenarios (carretera recta, cruce de 4 vías, cruce en T, rotonda): colocar, mover, rotar 90° (botones, los mismos que en vehículos), redimensionar desde las cuatro esquinas | Comprobado (rotar y redimensionar: `cr-resize.spec.ts`) |
 | Borrador de trazos | Comprobado (trazos); sobre vehículos y escenarios: sin comprobar |
 | Deshacer / rehacer (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`); limpiar lienzo; editar título | Comprobado |
 | Guardar / importar `.croquispr` (JSON versionado, validado al cargar) | Comprobado |

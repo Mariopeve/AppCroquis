@@ -392,4 +392,54 @@ test.describe('Resize de vehículos y escenarios', () => {
     const reloaded = await savedElement(page, original.id);
     expect(reloaded).toEqual(saved);
   });
+
+  // Botón de rotación (28 px, separación 6, desplazamiento 8) de un escenario sin girar (encima) o girado 90° (a la derecha)
+  const scenarioButton = (el: Elem, which: 'cw' | 'ccw') => {
+    const side = which === 'cw' ? 17 : -17;
+    const half = 0.5 * el.height + 14 + 8;
+    return Math.abs(el.rotation % Math.PI) < 1e-6 && Math.abs(el.rotation % (2 * Math.PI)) < 1e-6
+      ? { x: el.x + side, y: el.y - half }
+      : { x: el.x + half, y: el.y + side };
+  };
+
+  test('RS-12: los escenarios tienen botones de rotación 90° (horario y antihorario)', async ({ page }) => {
+    const original = scenario();
+    await importElements(page, [original]);
+    await select(page, original);
+
+    // Horario: encima del marco, a la derecha del centro
+    const cw = await toPage(page, scenarioButton(original, 'cw'));
+    await page.mouse.click(cw.x, cw.y);
+    await page.waitForTimeout(200);
+    const rotated = await savedElement(page, original.id);
+    expect(rotated.rotation).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotated.width).toBeCloseTo(original.width, 6);
+    expect(rotated.height).toBeCloseTo(original.height, 6);
+    expect(rotated.x).toBeCloseTo(original.x, 6);
+    expect(rotated.y).toBeCloseTo(original.y, 6);
+
+    // Antihorario: ahora a la derecha del marco, encima del centro
+    const ccw = await toPage(page, scenarioButton(rotated, 'ccw'));
+    await page.mouse.click(ccw.x, ccw.y);
+    await page.waitForTimeout(200);
+    const back = await savedElement(page, original.id);
+    expect(Math.cos(back.rotation)).toBeCloseTo(1, 6);
+    expect(Math.sin(back.rotation)).toBeCloseTo(0, 6);
+  });
+
+  test('RS-13: los botones de rotación del escenario acompañan al objeto al redimensionarlo', async ({ page }) => {
+    const original = scenario();
+    await importElements(page, [original]);
+    await select(page, original);
+    await dragCorner(page, original, 'br', 80);
+    const resized = await savedElement(page, original.id);
+    expect(resized.width).toBeGreaterThan(original.width);
+
+    const cw = await toPage(page, scenarioButton(resized, 'cw'));
+    await page.mouse.click(cw.x, cw.y);
+    await page.waitForTimeout(200);
+    const rotated = await savedElement(page, original.id);
+    expect(rotated.rotation).toBeCloseTo(Math.PI / 2, 6);
+    expect(rotated.width).toBeCloseTo(resized.width, 6);
+  });
 });
