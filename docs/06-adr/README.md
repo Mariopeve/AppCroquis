@@ -29,6 +29,7 @@ Este directorio documenta formalmente las decisiones de arquitectura de RVAT / A
 | **ADR-0012** | Modelo de Acceso, Cuentas y Verificación de Correo | Propuesta | 2026-11-04 | Responsable del Proyecto, Lead Architect | [0012-modelo-acceso-cuentas-y-verificacion.md](0012-modelo-acceso-cuentas-y-verificacion.md) |
 | **ADR-0013** | Stack web actual y motor de lienzo (React + Konva) | Propuesta (implementada) | 2026-12-16 | Responsable del Proyecto | [0013-stack-web-actual-y-motor-de-lienzo.md](0013-stack-web-actual-y-motor-de-lienzo.md) |
 | **ADR-0014** | Espacio de trabajo lógico, escalado y coordenadas del lienzo | Propuesta (implementada) | 2026-12-16 | Responsable del Proyecto | [0014-espacio-de-trabajo-logico-y-escalado.md](0014-espacio-de-trabajo-logico-y-escalado.md) |
+| **ADR-0015** | Redimensionado proporcional con asas de esquina propias | Propuesta (implementada) | 2026-12-21 | Responsable del Proyecto | [0015-redimensionado-con-asas-de-esquina.md](0015-redimensionado-con-asas-de-esquina.md) |
 
 ---
 

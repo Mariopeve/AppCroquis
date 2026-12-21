@@ -111,3 +111,90 @@ export const strokeHitBySegment = (
 
   return false;
 };
+
+// ---------------------------------------------------------------------------
+// Redimensionado proporcional de vehículos y escenarios desde una esquina.
+// Todo en coordenadas lógicas del lienzo. x,y = centro; rotation en radianes
+// (positivo = sentido horario en pantalla, como Konva).
+// ---------------------------------------------------------------------------
+
+export type ResizeCorner = 'tl' | 'tr' | 'bl' | 'br';
+
+export const RESIZE_CORNERS: ResizeCorner[] = ['tl', 'tr', 'bl', 'br'];
+
+const CORNER_SIGNS: Record<ResizeCorner, { sx: 1 | -1; sy: 1 | -1 }> = {
+  tl: { sx: -1, sy: -1 },
+  tr: { sx: 1, sy: -1 },
+  bl: { sx: -1, sy: 1 },
+  br: { sx: 1, sy: 1 },
+};
+
+export const oppositeCorner = (corner: ResizeCorner): ResizeCorner =>
+  ({ tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' } as const)[corner];
+
+export interface ResizeBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+}
+
+const rotate = (px: number, py: number, rotation: number) => {
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  return { x: px * cos - py * sin, y: px * sin + py * cos };
+};
+
+/**
+ * Posición (en el lienzo) de una esquina del marco de selección.
+ * frameFactor es la fracción del tamaño que ocupa el marco (0,95 en vehículos, 1 en escenarios).
+ */
+export const getFrameCorner = (box: ResizeBox, corner: ResizeCorner, frameFactor: number) => {
+  const { sx, sy } = CORNER_SIGNS[corner];
+  const offset = rotate((sx * frameFactor * box.width) / 2, (sy * frameFactor * box.height) / 2, box.rotation);
+  return { x: box.x + offset.x, y: box.y + offset.y };
+};
+
+/**
+ * Calcula la caja resultante de arrastrar `corner` hasta `pointer`.
+ * - La esquina opuesta permanece fija.
+ * - Se conserva la proporción alto/ancho de `box`.
+ * - El ancho se limita a [minWidth, maxWidth] proyectando sobre la diagonal,
+ *   por lo que el resultado es continuo (sin saltos ni bloqueos en los límites).
+ */
+export const computeCornerResize = (
+  box: ResizeBox,
+  corner: ResizeCorner,
+  pointer: { x: number; y: number },
+  frameFactor: number,
+  minWidth: number,
+  maxWidth: number
+): ResizeBox => {
+  const { sx, sy } = CORNER_SIGNS[corner];
+  const ratio = box.height / box.width;
+  const anchor = getFrameCorner(box, oppositeCorner(corner), frameFactor);
+
+  // Vector ancla -> puntero, expresado en los ejes locales del objeto
+  const v = rotate(pointer.x - anchor.x, pointer.y - anchor.y, -box.rotation);
+  // Dirección de la diagonal (por unidad de ancho del objeto)
+  const ax = sx * frameFactor;
+  const ay = sy * frameFactor * ratio;
+  const projected = (v.x * ax + v.y * ay) / (ax * ax + ay * ay);
+
+  const width = Math.min(maxWidth, Math.max(minWidth, projected));
+  const height = width * ratio;
+
+  const centerOffset = rotate((sx * frameFactor * width) / 2, (sy * frameFactor * height) / 2, box.rotation);
+  return {
+    x: anchor.x + centerOffset.x,
+    y: anchor.y + centerOffset.y,
+    width,
+    height,
+    rotation: box.rotation,
+  };
+};
+
+/** Tamaño de las asas: 11 px lógicos, más pequeñas si el marco es muy pequeño. */
+export const getHandleSize = (frameWidth: number, frameHeight: number): number =>
+  Math.max(5, Math.min(11, Math.min(frameWidth, frameHeight) / 3));

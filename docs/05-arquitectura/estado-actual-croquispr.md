@@ -24,8 +24,8 @@ React 19, TypeScript, Vite, pnpm, Konva 10 con react-konva 19, Playwright. Sin s
 | Funcionalidad | Estado |
 |---|---|
 | Trazado libre y línea recta; grosor 1-4 px; 5 colores | Comprobado |
-| Vehículos (turismo, autobús, motocicleta, camión): colocar, arrastrar, rotar 90° (botones y rueda del ratón), redimensionar, eliminar con `Supr` | Comprobado (redimensionar y `Supr` sin comprobar en esta revisión) |
-| Escenarios (carretera recta, cruce de 4 vías, cruce en T, rotonda): colocar, mover | Comprobado |
+| Vehículos (turismo, autobús, motocicleta, camión): colocar, arrastrar, rotar 90° (botones y rueda del ratón), redimensionar desde las cuatro esquinas (proporcional, ADR-0015), eliminar con `Supr` | Comprobado (redimensionar: pruebas Playwright `cr-resize.spec.ts`; `Supr` sin comprobar en esta revisión) |
+| Escenarios (carretera recta, cruce de 4 vías, cruce en T, rotonda): colocar, mover, redimensionar desde las cuatro esquinas | Comprobado (redimensionar: `cr-resize.spec.ts`) |
 | Borrador de trazos | Comprobado (trazos); sobre vehículos y escenarios: sin comprobar |
 | Deshacer / rehacer (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`); limpiar lienzo; editar título | Comprobado |
 | Guardar / importar `.croquispr` (JSON versionado, validado al cargar) | Comprobado |
@@ -58,7 +58,7 @@ Todas las coordenadas son lógicas (origen arriba a la izquierda). Escalas permi
 
 Resumen de [ADR-0014](../06-adr/0014-espacio-de-trabajo-logico-y-escalado.md):
 
-- Un único `Stage` con dos capas: elementos del croquis y capa de interfaz (`ui-layer`, con el `Transformer`; se oculta al exportar).
+- Un único `Stage` con dos capas: elementos del croquis y capa de interfaz (`ui-layer`, con las cuatro asas de redimensionado; se oculta al exportar).
 - El área visible base es 1200x800; el espacio sobrante en horizontal o vertical se convierte en lienzo adicional. Escala solo por CSS.
 - Selección, arrastre y borrador usan el sistema de coordenadas de Konva sin desplazamientos manuales.
 
@@ -76,7 +76,7 @@ Ver [estrategia de pruebas](../10-pruebas/estrategia-pruebas.md), sección «Est
 
 - El tamaño de la imagen exportada depende de la ventana (ADR-0014; decisión pendiente).
 - Los tests existentes cubren poco comportamiento real; no hay tests específicos de los fallos corregidos el 2026-12-16.
-- El borrador sobre vehículos y escenarios, el redimensionado con `Transformer` y la exportación con la pizarra ampliada no se han comprobado tras los últimos cambios.
+- El borrador sobre vehículos y escenarios, la exportación con la pizarra ampliada no se han comprobado tras los últimos cambios.
 - No hay mediciones, escala métrica, capas, trayectorias, anotaciones, gestión de accidentes ni persistencia en servidor.
 - Aviso de React por el atributo `stroke-width` (debería ser `strokeWidth`) en un SVG de `App.tsx`; no afecta al funcionamiento.
 - El bundle supera los 500 kB tras la minificación (aviso de Vite).

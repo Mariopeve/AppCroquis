@@ -1,10 +1,11 @@
 import { Fragment, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle, forwardRef } from 'react';
-import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage, Transformer } from 'react-konva';
+import { Stage, Layer, Line, Path, Group, Rect, Text, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import { VehicleType, VehicleElement, ScenarioElement, StrokeElement, SketchElement } from './assets/vehiclePaths';
 import { ScenarioType, scenarioPathsMap } from './assets/scenarioPaths';
 import { vehiclePathsMap, vehicleDefaultDimensions, vehiclePreviewsMap, VehiclePreviewData, VEHICLE_MIN_SCALE, VEHICLE_MAX_SCALE, SCENARIO_MIN_SCALE, SCENARIO_MAX_SCALE, SCENARIO_DEFAULT_WIDTH, SCENARIO_DEFAULT_HEIGHT } from './assets/vehiclePaths';
-import { strokeHitBySegment } from './utils/geometry';
+import { strokeHitBySegment, computeCornerResize, getFrameCorner, getHandleSize, RESIZE_CORNERS } from './utils/geometry';
+import type { ResizeBox, ResizeCorner } from './utils/geometry';
 import './DrawingCanvas.css';
 
 // Supersampling: el Stage se escala con CSS, así que se dibuja con más resolución.
@@ -12,6 +13,9 @@ Konva.pixelRatio = Math.max(2, typeof window !== 'undefined' ? window.devicePixe
 
 export const CANVAS_WIDTH = 1200;
 export const CANVAS_HEIGHT = 800;
+
+// Fracción del tamaño de un vehículo que ocupa su marco de selección (y por tanto sus asas)
+const VEHICLE_FRAME_FACTOR = 0.95;
 
 export type Tool = 'freehand' | 'line' | 'vehicle' | 'scenario';
 
@@ -82,7 +86,6 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   const [inProgressPoints, setInProgressPoints] = useState<number[]>([]);
   const eraserActive = useRef(false);
   const [scenarioImages, setScenarioImages] = useState<Record<string, HTMLImageElement>>({});
-  const transformerRef = useRef<Konva.Transformer>(null);
   const nodeMap = useRef<Map<string, Konva.Group | Konva.Image>>(new Map());
   const eraserStartPos = useRef<{ x: number; y: number } | null>(null);
   const eraserGestureErasedIds = useRef<Set<string>>(new Set());
@@ -137,6 +140,11 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   // Live drag positions for button synchronization
   const dragPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const [liveDrag, setLiveDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  // Redimensionado desde las esquinas: durante el gesto solo cambia este borrador (vista previa);
+  // al soltar se hace un único onCommit (una entrada de historial).
+  const [resizeDraft, setResizeDraft] = useState<{ id: string; x: number; y: number; width: number; height: number } | null>(null);
+  const resizeGestureRef = useRef<{ cancel: () => void } | null>(null);
 
   // Wheel gesture state machine
   const wheelStateRef = useRef<'idle' | 'accumulating' | 'locked'>('idle');
@@ -261,50 +269,75 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   };
 
 
-  const handleTransformEnd = (e: Konva.KonvaEventObject<Event>) => {
-    const node = e.target;
-    const id = node.id();
-    const el = elements.find(element => element.id === id);
-    if (!el || (el.type !== 'vehicle' && el.type !== 'scenario')) return;
-
-    const scaleX = node.scaleX();
-    const newWidth = el.width * scaleX;
-    
-    // Calculate defaults and limits
-    let defaultWidth, defaultHeight, minScale, maxScale;
+  // Límites de redimensionado (ancho) y fracción del tamaño que ocupa el marco naranja
+  const getResizeParams = (el: VehicleElement | ScenarioElement) => {
     if (el.type === 'vehicle') {
       const defaults = vehicleDefaultDimensions[el.vehicleType];
-      defaultWidth = defaults.width;
-      defaultHeight = defaults.height;
-      minScale = VEHICLE_MIN_SCALE;
-      maxScale = VEHICLE_MAX_SCALE;
-    } else {
-      defaultWidth = SCENARIO_DEFAULT_WIDTH;
-      defaultHeight = SCENARIO_DEFAULT_HEIGHT;
-      minScale = SCENARIO_MIN_SCALE;
-      maxScale = SCENARIO_MAX_SCALE;
+      return {
+        frameFactor: VEHICLE_FRAME_FACTOR,
+        minWidth: defaults.width * VEHICLE_MIN_SCALE,
+        maxWidth: defaults.width * VEHICLE_MAX_SCALE,
+      };
     }
-
-    const ratio = defaultHeight / defaultWidth;
-    
-    // Clamp width and height
-    const clampedWidth = Math.max(defaultWidth * minScale, Math.min(defaultWidth * maxScale, newWidth));
-    const clampedHeight = clampedWidth * ratio;
-
-    // Reset scale on node
-    node.setAttrs({
-      scaleX: 1,
-      scaleY: 1,
-    });
-
-    onCommit((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, x: node.x(), y: node.y(), width: clampedWidth, height: clampedHeight } as any
-          : item
-      )
-    );
+    return {
+      frameFactor: 1,
+      minWidth: SCENARIO_DEFAULT_WIDTH * SCENARIO_MIN_SCALE,
+      maxWidth: SCENARIO_DEFAULT_WIDTH * SCENARIO_MAX_SCALE,
+    };
   };
+
+  const startResize = (el: VehicleElement | ScenarioElement, corner: ResizeCorner) => {
+    const stage = stageRef.current;
+    if (!stage || resizeGestureRef.current) return;
+    const { frameFactor, minWidth, maxWidth } = getResizeParams(el);
+    const start: ResizeBox = { x: el.x, y: el.y, width: el.width, height: el.height, rotation: el.rotation };
+    let current = start;
+
+    // Puntero -> coordenadas lógicas (el Stage está escalado con CSS)
+    const toLogical = (ev: PointerEvent) => {
+      const rect = stage.container().getBoundingClientRect();
+      return {
+        x: ((ev.clientX - rect.left) * stage.width()) / rect.width,
+        y: ((ev.clientY - rect.top) * stage.height()) / rect.height,
+      };
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      current = computeCornerResize(start, corner, toLogical(ev), frameFactor, minWidth, maxWidth);
+      setResizeDraft({ id: el.id, x: current.x, y: current.y, width: current.width, height: current.height });
+    };
+
+    const finish = (commit: boolean) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      resizeGestureRef.current = null;
+      setResizeDraft(null);
+      if (!commit) return;
+      const changed =
+        current.x !== start.x || current.y !== start.y ||
+        current.width !== start.width || current.height !== start.height;
+      if (!changed) return;
+      const final = current;
+      onCommit((prev) =>
+        prev.map((item) =>
+          item.id === el.id
+            ? ({ ...item, x: final.x, y: final.y, width: final.width, height: final.height } as SketchElement)
+            : item
+        )
+      );
+    };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    resizeGestureRef.current = { cancel: () => finish(false) };
+  };
+
+  // Si el componente se desmonta a mitad de gesto, se retiran los listeners sin confirmar
+  useEffect(() => () => resizeGestureRef.current?.cancel(), []);
 
   const handleDragEnd = (e: Konva.KonvaEventObject<DragEvent>) => {
     if (!draggingVehicleId.current || !originalPosition.current || dragCancelled.current) {
@@ -390,7 +423,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
 
   const handleWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     // Ignore during drag
-    if (draggingVehicleId.current) return;
+    if (draggingVehicleId.current || resizeGestureRef.current) return;
 
     // No object selected -> allow normal scroll
     if (!selectedVehicleId) return;
@@ -525,7 +558,9 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isDrawing.current) {
+        if (resizeGestureRef.current) {
+          resizeGestureRef.current.cancel();
+        } else if (isDrawing.current) {
           cancelDrawing();
         } else if (draggingVehicleId.current) {
           cancelDrag();
@@ -621,8 +656,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
         scenarioType: selectedScenarioType,
         x: pos.x,
         y: pos.y,
-        width: 420,
-        height: 315,
+        width: SCENARIO_DEFAULT_WIDTH,
+        height: SCENARIO_DEFAULT_HEIGHT,
         rotation: 0,
       };
       onCommit(scenarioElement);
@@ -679,7 +714,12 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
   };
 
   // Render committed elements
-  const committedElements = elements.map((el) => {
+  const committedElements = elements.map((original) => {
+    // Durante un redimensionado se muestra el borrador en lugar del valor confirmado
+    const el =
+      resizeDraft && resizeDraft.id === original.id && original.type !== 'freehand' && original.type !== 'line'
+        ? { ...original, ...resizeDraft }
+        : original;
     if (el.type === 'freehand' || el.type === 'line') {
       return (
         <Line
@@ -716,8 +756,8 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
       const hitHeight = el.height * 1.5;
 
       // 95% selection rectangle dimensions
-      const selWidth = el.width * 0.95;
-      const selHeight = el.height * 0.95;
+      const selWidth = el.width * VEHICLE_FRAME_FACTOR;
+      const selHeight = el.height * VEHICLE_FRAME_FACTOR;
 
       // Vehicle Group with selection rect and drag handlers
       const vehicleGroup = (
@@ -966,6 +1006,64 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
     />
   ) : null;
 
+  // Asas de redimensionado: cuatro esquinas del marco de selección, calculadas desde el estado
+  const selectedObject = elements.find(
+    (el): el is VehicleElement | ScenarioElement =>
+      el.id === selectedVehicleId && (el.type === 'vehicle' || el.type === 'scenario')
+  );
+  const resizeHandles = (() => {
+    if (!selectedObject) return null;
+    const view = resizeDraft && resizeDraft.id === selectedObject.id ? { ...selectedObject, ...resizeDraft } : selectedObject;
+    const center = getObjectCenter(view);
+    const { frameFactor } = getResizeParams(view);
+    const box: ResizeBox = { x: center.x, y: center.y, width: view.width, height: view.height, rotation: view.rotation };
+    const size = getHandleSize(view.width * frameFactor, view.height * frameFactor);
+    const swapCursors = !isVerticalOrientation(view.rotation);
+    const cursorFor = (corner: ResizeCorner) =>
+      (corner === 'tl' || corner === 'br') !== swapCursors ? 'nwse-resize' : 'nesw-resize';
+
+    return RESIZE_CORNERS.map((corner) => {
+      const p = getFrameCorner(box, corner, frameFactor);
+      const stopPropagation = (e: Konva.KonvaEventObject<Event>) => {
+        e.cancelBubble = true;
+      };
+      return (
+        <Rect
+          key={corner}
+          id={`resize-handle-${corner}`}
+          name="resize-handle"
+          x={p.x}
+          y={p.y}
+          width={size}
+          height={size}
+          offsetX={size / 2}
+          offsetY={size / 2}
+          rotation={view.rotation * (180 / Math.PI)}
+          fill="#D57340"
+          stroke="#FFFFFF"
+          strokeWidth={1.5}
+          hitStrokeWidth={6}
+          onMouseDown={stopPropagation}
+          onTouchStart={stopPropagation}
+          onPointerDown={(e) => {
+            // Evita que el Stage lo trate como un clic en el fondo (deselección) o inicie otro gesto
+            e.cancelBubble = true;
+            if (e.evt.button !== 0) return;
+            startResize(view, corner);
+          }}
+          onMouseEnter={(e) => {
+            const container = e.target.getStage()?.container();
+            if (container) container.style.cursor = cursorFor(corner);
+          }}
+          onMouseLeave={(e) => {
+            const container = e.target.getStage()?.container();
+            if (container) container.style.cursor = '';
+          }}
+        />
+      );
+    });
+  })();
+
   return (
     <div className="canvas-container" ref={containerRef}>
       <div
@@ -994,49 +1092,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, DrawingCanvasProps>(({
             {inProgressLine}
           </Layer>
           <Layer name="ui-layer">
-            {!isEraserMode && (
-              <Transformer
-                ref={transformerRef}
-                enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right']}
-                rotateEnabled={false}
-                keepRatio={true}
-                flipEnabled={false}
-                ignoreStroke={true}
-                boundBoxFunc={(oldBox, newBox) => {
-                  // Find selected element
-                  const id = transformerRef.current?.nodes()[0]?.id();
-                  const el = elements.find(item => item.id === id);
-                  if (!el || (el.type !== 'vehicle' && el.type !== 'scenario')) return oldBox;
-
-                  let defaultWidth, defaultHeight, minScale, maxScale;
-                  if (el.type === 'vehicle') {
-                    const defaults = vehicleDefaultDimensions[el.vehicleType];
-                    defaultWidth = defaults.width;
-                    defaultHeight = defaults.height;
-                    minScale = VEHICLE_MIN_SCALE;
-                    maxScale = VEHICLE_MAX_SCALE;
-                  } else {
-                    defaultWidth = SCENARIO_DEFAULT_WIDTH;
-                    defaultHeight = SCENARIO_DEFAULT_HEIGHT;
-                    minScale = SCENARIO_MIN_SCALE;
-                    maxScale = SCENARIO_MAX_SCALE;
-                  }
-
-                  const minW = defaultWidth * minScale;
-                  const maxW = defaultWidth * maxScale;
-                  const ratio = defaultHeight / defaultWidth;
-
-                  if (newBox.width < minW || newBox.width > maxW) {
-                    return oldBox;
-                  }
-
-                  // Enforce aspect ratio
-                  newBox.height = newBox.width * ratio;
-                  return newBox;
-                }}
-                onTransformEnd={handleTransformEnd}
-              />
-            )}
+            {!isEraserMode && resizeHandles}
           </Layer>
         </Stage>
       </div>
